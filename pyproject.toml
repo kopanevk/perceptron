@@ -19,7 +19,14 @@ dev = [
 ]
 
 [tool.setuptools]
-py-modules = ["data_generator", "metrics", "perceptron", "preprocessing"]
+py-modules = [
+    "data_generator",
+    "metrics",
+    "model_selection",
+    "perceptron",
+    "preprocessing",
+]
+packages = ["experiments"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"

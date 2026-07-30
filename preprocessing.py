@@ -1,47 +1,56 @@
-import random
 import numpy as np
 
 
-def preprocess_data(X, y, test_size=0.3, random_state=42):
-    random.seed(random_state)
+class StandardScalerFromScratch:
+    """Z-score standardization learned exclusively from ``fit`` data."""
 
-    # 1. Стратифицированное разделение
-    class_indices = {}
+    def __init__(self):
+        self.mean_ = None
+        self.scale_ = None
+        self.n_features_in_ = None
+        self.is_fitted_ = False
 
-    for i, label in enumerate(y):
-        if label not in class_indices:
-            class_indices[label] = []
+    @staticmethod
+    def _validate_features(features):
+        array = np.asarray(features)
 
-        class_indices[label].append(i)
+        if array.ndim != 2:
+            raise ValueError("features must be a two-dimensional array")
+        if array.shape[0] == 0 or array.shape[1] == 0:
+            raise ValueError("features must not be empty")
+        if not np.issubdtype(array.dtype, np.number):
+            raise ValueError("features must contain numeric values")
+        if not np.all(np.isfinite(array)):
+            raise ValueError("features must contain only finite values")
 
-    train_indices = []
-    test_indices = []
+        return array
 
-    for label in class_indices:
-        indices = class_indices[label].copy()
-        random.shuffle(indices)
+    def fit(self, features):
+        array = self._validate_features(features)
+        float_array = np.asarray(array, dtype=float)
 
-        test_count = int(len(indices) * test_size)
+        mean = np.mean(float_array, axis=0)
+        scale = np.std(float_array, axis=0)
+        scale = np.where(scale == 0.0, 1.0, scale)
 
-        test_indices.extend(indices[:test_count])
-        train_indices.extend(indices[test_count:])
+        self.mean_ = mean
+        self.scale_ = scale
+        self.n_features_in_ = array.shape[1]
+        self.is_fitted_ = True
+        return self
 
-    random.shuffle(train_indices)
-    random.shuffle(test_indices)
+    def transform(self, features):
+        if not self.is_fitted_:
+            raise RuntimeError("StandardScalerFromScratch must be fit before transform")
 
-    X_train = X[train_indices]
-    X_test = X[test_indices]
-    y_train = y[train_indices]
-    y_test = y[test_indices]
+        array = self._validate_features(features)
+        if array.shape[1] != self.n_features_in_:
+            raise ValueError(
+                "features has a different number of features than the fitted data"
+            )
 
-    # 2. Z-score
-    # mean и std считаем только по train
-    mean = np.mean(X_train, axis=0)
-    std = np.std(X_train, axis=0)
+        float_array = np.array(array, dtype=float, copy=True)
+        return (float_array - self.mean_) / self.scale_
 
-    std[std == 0] = 1
-
-    X_train = (X_train - mean) / std
-    X_test = (X_test - mean) / std
-
-    return X_train, X_test, y_train, y_test
+    def fit_transform(self, features):
+        return self.fit(features).transform(features)

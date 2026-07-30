@@ -78,17 +78,24 @@ class SingleLayerPerceptron:
 
     def fit(
         self,
-        X_train,
-        y_train,
-        X_val,
-        y_val,
+        features,
+        targets,
+        validation_features=None,
+        validation_targets=None,
         epochs=100,
         lr=0.1,
         batch_size=32,
         use_momentum=False,
         beta=0.9
     ):
-        n_samples = X_train.shape[0]
+        if (validation_features is None) != (validation_targets is None):
+            raise ValueError(
+                "validation_features and validation_targets must either both be "
+                "provided or both be omitted"
+            )
+
+        has_validation = validation_features is not None
+        n_samples = features.shape[0]
 
         v_w = np.zeros_like(self.w)
         v_b = 0.0
@@ -97,8 +104,8 @@ class SingleLayerPerceptron:
             indices = np.arange(n_samples)
             np.random.shuffle(indices)
 
-            X_train_shuffled = X_train[indices]
-            y_train_shuffled = y_train[indices]
+            X_train_shuffled = features[indices]
+            y_train_shuffled = targets[indices]
 
             for start in range(0, n_samples, batch_size):
                 end = start + batch_size
@@ -144,14 +151,16 @@ class SingleLayerPerceptron:
                     self.w -= lr * dw
                     self.b -= lr * db
 
-            train_pred = self.forward_linear(X_train)
-            val_pred = self.forward_linear(X_val)
-
-            train_loss = self.compute_loss(y_train, train_pred)
-            val_loss = self.compute_loss(y_val, val_pred)
-
+            train_pred = self.forward_linear(features)
+            train_loss = self.compute_loss(targets, train_pred)
             self.train_losses.append(train_loss)
-            self.val_losses.append(val_loss)
+
+            if has_validation:
+                val_pred = self.forward_linear(validation_features)
+                val_loss = self.compute_loss(validation_targets, val_pred)
+                self.val_losses.append(val_loss)
+
+        return self
 
     def predict(self, X):
         if self.loss_type == "bce":
