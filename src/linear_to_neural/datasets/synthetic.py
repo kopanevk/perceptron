@@ -1,4 +1,5 @@
 import numpy as np
+from sklearn.datasets import make_moons
 
 
 def _validate_noise(noise):
@@ -62,3 +63,38 @@ def generate_circle_data(
     distances = np.sqrt(np.sum(features**2, axis=1))
     targets = (distances > radius).astype(int)
     return features, _apply_label_noise(targets, noise, rng)
+
+
+def generate_moons_dataset(
+    number_of_samples=500,
+    noise=0.15,
+    random_state=None,
+):
+    """Generate two interleaving moons without touching global NumPy RNG state."""
+    if isinstance(number_of_samples, (bool, np.bool_)) or not isinstance(
+        number_of_samples, (int, np.integer)
+    ):
+        raise TypeError("number_of_samples must be an integer")
+    if number_of_samples < 2:
+        raise ValueError("number_of_samples must be at least 2")
+    if isinstance(noise, (bool, np.bool_)) or not np.isscalar(noise):
+        raise TypeError("noise must be a real number")
+    if not np.isfinite(noise) or noise < 0:
+        raise ValueError("noise must be finite and non-negative")
+    if random_state is not None and (
+        isinstance(random_state, (bool, np.bool_))
+        or not isinstance(random_state, (int, np.integer))
+    ):
+        raise TypeError("random_state must be None or an integer")
+
+    if random_state is None:
+        local_rng = np.random.default_rng()
+        effective_seed = int(local_rng.integers(0, np.iinfo(np.int32).max))
+    else:
+        effective_seed = int(random_state)
+    features, targets = make_moons(
+        n_samples=int(number_of_samples),
+        noise=float(noise),
+        random_state=effective_seed,
+    )
+    return np.asarray(features, dtype=float), np.asarray(targets, dtype=int)
