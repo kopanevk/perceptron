@@ -1,16 +1,17 @@
 import numpy as np
 
-from data_generator import (
+from linear_to_neural.datasets import (
     generate_circle_data,
     generate_gaussian_data,
     generate_xor_data,
 )
-from metrics import accuracy_score
-from model_selection import (
+from linear_to_neural.metrics import accuracy_score
+from linear_to_neural.model_selection import (
     ModelConfiguration,
     fit_final_configuration,
     stratified_train_test_split,
 )
+from linear_to_neural.models import LogisticRegressionFromScratch
 
 
 def _evaluate_dataset(features, targets, name):
@@ -18,7 +19,10 @@ def _evaluate_dataset(features, targets, name):
         features, targets, test_size=0.3, random_state=42
     )
     configuration = ModelConfiguration(
-        learning_rate=0.1, batch_size=32, epochs=100
+        model_class=LogisticRegressionFromScratch,
+        learning_rate=0.1,
+        batch_size=32,
+        epochs=100,
     )
     fitted = fit_final_configuration(
         split.train_features,
@@ -48,6 +52,7 @@ def _evaluate_dataset(features, targets, name):
     print(name)
     print("=" * 68)
     print(f"Outer-train class distribution: {class_distribution}")
+    print("Model class:                   LogisticRegressionFromScratch")
     print(f"Outer-train accuracy:           {train_accuracy:.4f}")
     print(f"Final test accuracy:            {test_accuracy:.4f}")
     print(f"Train-majority test baseline:   {majority_accuracy:.4f}")

@@ -1,113 +1,168 @@
-# Лабораторная работа №2
-## Однослойный перцептрон: реализация, обучение и анализ
+# Linear Classifiers from Scratch
 
-## Цель работы
+Учебно-исследовательский проект с явными реализациями бинарной логистической
+регрессии и линейного hinge-loss классификатора на NumPy. Готовые estimator-классы
+из scikit-learn не используются; `sklearn.datasets.make_classification` нужен
+только для части синтетических экспериментов.
 
-Цель лабораторной работы — реализовать однослойный перцептрон с нуля, без использования готовых библиотек машинного обучения для модели и обучения.  
-В работе использовались:
+> **Results are preliminary single-seed measurements.** Они иллюстрируют работу
+> протокола, но не задают универсальный рейтинг моделей или гиперпараметров.
 
-- `NumPy` — для матричных вычислений;
-- `matplotlib` — для визуализации;
-- `sklearn.datasets.make_classification` — только для генерации исходного датасета.
+## Installation
 
-Готовые модели машинного обучения, такие как `sklearn.linear_model`, `PyTorch`, `TensorFlow`, `Keras`, не использовались.
+```bash
+python -m pip install -e '.[dev]'
+python -m pytest -q
+```
 
-> [!WARNING]
-> Текущий класс фактически объединяет логистическую регрессию с BCE и
-> линейный hinge-loss классификатор, а не реализует классический перцептрон
-> Розенблатта. Это ограничение API остаётся до следующего этапа. Текущие
-> сравнительные таблицы получены по одному фиксированному seed и не дают
-> оснований считать выбранную конфигурацию универсально лучшей.
+Проект использует src-layout, а импортируемый package называется
+`linear_to_neural`.
 
----
+## Implemented models
 
-## Структура проекта
+### LogisticRegressionFromScratch
+
+Линейный score и вероятность положительного класса:
 
 ```text
-Perceptron/
-│
-├── data_generator.py
-├── metrics.py
-├── model_selection.py
-├── perceptron.py
-├── preprocessing.py
-├── experiments/
-│   ├── compare_learning_rates.py
-│   ├── compare_losses_and_regularization.py
-│   ├── evaluate_roc_auc.py
-│   ├── analyze_momentum.py
-│   ├── tune_with_cross_validation.py
-│   └── evaluate_synthetic_datasets.py
-└── tests/
+z = X @ weights + bias
+p(y=1 | X) = sigmoid(z)
 ```
 
-### Назначение файлов
+Objective:
 
-| Файл | Назначение |
-|---|---|
-| `preprocessing.py` | Обучаемая Z-score стандартизация `StandardScalerFromScratch` |
-| `model_selection.py` | Outer split, stratified folds, fold-local CV, выбор и финальный refit |
-| `metrics.py` | Метрики классификации и rank-based ROC-AUC |
-| `perceptron.py` | Реализация однослойного перцептрона |
-| `data_generator.py` | Собственный генератор синтетических данных |
-| `experiments/` | Запускаемые как модули воспроизводимые эксперименты |
-| `tests/` | Математические regression-тесты и проверки evaluation protocol |
-
----
-
-## 1. Подготовка данных
-
-Для генерации данных использовалась функция:
-
-```python
-from sklearn.datasets import make_classification
+```text
+mean(logaddexp(0, z) - y * z)
++ l2_strength * ||weights||² / 2
 ```
 
-Параметры генерации:
+- публичные labels: `{0, 1}`;
+- `decision_function` возвращает непрерывный score `z`;
+- `predict_proba` возвращает `[P(class 0), P(class 1)]`;
+- `predict` использует порог `P(class 1) >= 0.5`.
+
+### LinearHingeClassifierFromScratch
+
+Публичные labels `{0, 1}` внутри `fit` преобразуются в `{-1, +1}`. Objective:
+
+```text
+mean(max(0, 1 - signed_y * score))
++ l2_strength * ||weights||² / 2
+```
+
+- `decision_function` имеет тот же смысл: `X @ weights + bias`;
+- `predict` использует порог `score >= 0` и возвращает `{0, 1}`;
+- `predict_proba` отсутствует, потому что hinge score не является вероятностью.
+
+Bias не регуляризуется ни в одной модели.
+
+## API
 
 ```python
-X, y = make_classification(
-    n_samples=500,
-    n_features=2,
-    n_informative=2,
-    n_redundant=0,
-    n_clusters_per_class=1,
-    random_state=42
+from linear_to_neural.models import (
+    LinearHingeClassifierFromScratch,
+    LogisticRegressionFromScratch,
 )
+
+model = LogisticRegressionFromScratch(
+    learning_rate=0.1,
+    epochs=100,
+    batch_size=32,
+    l2_strength=0.01,
+    momentum=0.9,
+    random_state=42,
+    warm_start=False,
+)
+
+model.fit(train_features, train_targets)
+scores = model.decision_function(test_features)
+probabilities = model.predict_proba(test_features)
+predictions = model.predict(test_features)
 ```
 
-После генерации выполняется следующий порядок:
+Общий интерфейс моделей:
 
-1. Стратифицированное разделение на outer train и outer test в соотношении `70/30`.
-2. Для каждой внутренней fold scaler обучается только на fold train.
-3. После выбора конфигурации новый scaler обучается на полном outer train.
-4. Сохранённые параметры scaler применяются к outer test.
+| Method | Logistic | Linear hinge | Результат |
+|---|---:|---:|---|
+| `fit(features, targets, *, validation_data=None)` | Да | Да | Обученная модель (`self`) |
+| `decision_function(features)` | Да | Да | `(n_samples,)` linear scores |
+| `predict(features)` | Да | Да | `(n_samples,)`, labels `{0,1}` |
+| `predict_proba(features)` | Да | Нет | `(n_samples, 2)` probabilities |
 
-Формула стандартизации:
+`validation_data=(validation_features, validation_targets)` используется только
+для `history_["validation_loss"]`; early stopping отсутствует. Outer test никогда
+не передаётся как validation.
+
+При `warm_start=False` каждый `fit` заново создаёт веса, momentum state, историю
+и локальный generator из `random_state`. При `warm_start=True` повторный `fit`
+продолжает веса, momentum, RNG и `history_`. Все случайные операции используют
+`np.random.default_rng`; модели и генераторы датасетов не меняют global NumPy RNG.
+
+После обучения доступны:
 
 ```text
-z = (x - mean) / std
+weights_
+bias_
+classes_ == [0, 1]
+n_features_in_
+history_ = {"train_loss": [...], "validation_loss": [...]}
+is_fitted_
 ```
 
-Для признака с нулевой дисперсией используется `scale = 1`, поэтому после
-преобразования он равен нулю и не создаёт `NaN` или `Inf`.
+## Why this is not a classical perceptron
+
+Репозиторий первоначально назывался `perceptron`, но аудит objectives показал:
+
+- sigmoid и binary cross-entropy соответствуют logistic regression;
+- margin objective соответствует linear hinge-loss classifier;
+- ни одна из этих objectives не является правилом обновления классического
+  перцептрона Розенблатта.
+
+Classical perceptron не реализован. Если он появится, это будет отдельная модель,
+а не режим одной из существующих.
 
 ## Evaluation protocol
 
-Полный датасет сначала один раз делится на `outer train` и `outer test`.
-Кросс-валидация, выбор learning rate, batch size, loss, L2 и momentum
-выполняются только на outer train. В каждой fold создаются новые scaler и
-модель: `fit` scaler получает только fold train, а fold validation лишь
-преобразуется сохранёнными статистиками.
+```text
+full dataset
+    -> outer train / outer test
+    -> cross-validation only on outer train
+    -> fresh scaler and model inside each fold
+    -> select configuration by validation metric
+    -> fresh scaler + fresh model on complete outer train
+    -> one final evaluation on outer test
+```
 
-Масштабирование всего outer train до создания fold было бы leakage: среднее и
-стандартное отклонение включали бы validation-объекты и передавали информацию
-о них в обучение. После выбора конфигурации создаются новый scaler и новая
-модель, оба обучаются на полном outer train. Outer test открывается один раз
-для финальных метрик, не передаётся в `fit` и не используется в learning
-curves.
+Масштабирование всего outer train до folds было бы leakage: statistics включали
+бы fold-validation объекты. Поэтому `StandardScalerFromScratch.fit` вызывается
+отдельно на train-части каждой fold. `ModelConfiguration` содержит конкретный
+`model_class`, а не строковый переключатель objective.
 
-Запуск экспериментов:
+## Project structure
+
+```text
+project-root/
+├── pyproject.toml
+├── README.md
+├── src/
+│   └── linear_to_neural/
+│       ├── __init__.py
+│       ├── metrics.py
+│       ├── model_selection.py
+│       ├── preprocessing.py
+│       ├── datasets/
+│       │   ├── __init__.py
+│       │   └── synthetic.py
+│       └── models/
+│           ├── __init__.py
+│           ├── _base.py
+│           ├── logistic_regression.py
+│           └── linear_hinge.py
+├── experiments/
+└── tests/
+```
+
+## Experiments
 
 ```bash
 python -m experiments.compare_learning_rates
@@ -118,317 +173,23 @@ python -m experiments.tune_with_cross_validation
 python -m experiments.evaluate_synthetic_datasets
 ```
 
----
+Текущие single-seed результаты после перехода на независимые local generators:
 
-## 2. Реализация однослойного перцептрона
+| Experiment | Selected CV result | Final test |
+|---|---:|---:|
+| Logistic learning rate | lr=`1.0`, `0.8913 ± 0.0372` | `0.8667` |
+| Logistic vs linear hinge | hinge, `0.9170 ± 0.0196` | `0.8800` |
+| Logistic momentum | momentum=`0.99`, `0.8912 ± 0.0365` | `0.8600` |
+| Logistic lr + batch | lr=`1.0`, batch=`32`, `0.8913 ± 0.0372` | `0.8667` |
 
-Был реализован класс `SingleLayerPerceptron`.
-
-Класс включает:
-
-- инициализацию весов;
-- sigmoid-функцию;
-- прямой проход `forward`;
-- вычисление binary cross-entropy loss;
-- mini-batch обучение;
-- предсказание класса по порогу `0.5`;
-- сохранение train и validation loss по эпохам.
-
-Основная модель имеет вид:
-
-```text
-z = wᵀx + b
-ŷ = sigmoid(z)
-```
-
-Функция активации:
-
-```text
-sigmoid(z) = 1 / (1 + exp(-z))
-```
-
-Функция потерь:
-
-```text
-BCE = -mean(y * log(ŷ) + (1 - y) * log(1 - ŷ))
-```
-
----
-
-## 3. Обучение и визуализация
-
-Модель была обучена с гиперпараметрами:
-
-| Параметр | Значение |
-|---|---:|
-| Learning rate `η` | 0.1 |
-| Количество эпох | 100 |
-| Batch size | 32 |
-
-После обучения были построены:
-
-- график изменения train loss;
-- validation loss только во внутренних fold, если validation передана;
-- разделяющая граница `wᵀx + b = 0`;
-- визуализация данных на плоскости.
-
-Для построения разделяющей прямой использовалась формула:
-
-```text
-w1 * x1 + w2 * x2 + b = 0
-```
-
-Отсюда:
-
-```text
-x2 = -(w1 * x1 + b) / w2
-```
-
----
-
-## 4. Эксперименты и анализ
-
-### 4.1. Влияние скорости обучения
-
-| Learning rate | CV mean | CV std |
-|---:|---:|---:|
-| 0.001 | 0.8770 | 0.0372 |
-| 0.01 | 0.8742 | 0.0422 |
-| 0.5 | 0.8883 | 0.0413 |
-| 1.0 | 0.8798 | 0.0339 |
-
-#### Анализ
-
-Learning rate выбирается по 5-fold CV только на outer train. При данном seed
-максимальный `CV mean` получен для `η = 0.5`. После фиксации этого значения
-новая модель дала outer-train accuracy `0.8829` и единственную final-test
-accuracy `0.8600`.
-
-#### Вывод
-
-`η = 0.5` — результат одного seeded CV-запуска, а не универсальная рекомендация.
-
----
-
-### 4.2. Влияние размера батча
-
-Batch size теперь подбирается совместно с learning rate по одинаковым
-fold-local CV-разбиениям. Полная таблица печатается командой
-`python -m experiments.tune_with_cross_validation`; outer test не участвует
-в ранжировании вариантов.
-
-#### Анализ
-
-В текущем запуске выбраны `η = 0.5`, `batch_size = 32`, `CV mean = 0.8883`,
-`CV std = 0.0413`. После полного refit final-test accuracy равна `0.8600`.
-
-#### Вывод
-
-Результат требует multiple-seed проверки на следующем этапе.
-
----
-
-### 4.3. Влияние инициализации весов
-
-Старая test-based таблица удалена. Текущие эксперименты фиксируют
-`small_random`; честное repeated-seed сравнение инициализаций пока не
-проводилось.
-
----
-
-## Дополнительное задание 1. Собственный генератор данных
-
-Был реализован собственный генератор синтетических данных для бинарной классификации в двумерном пространстве.
-
-Генератор позволяет создавать:
-
-1. Линейно разделимые данные — два гауссовых облака.
-2. Нелинейно разделимые данные XOR.
-3. Нелинейно разделимые данные типа окружность.
-4. Данные с шумом, при котором метка объекта меняется с вероятностью `p`.
-
-### Результаты
+Для заранее заданной logistic configuration: accuracy `0.8600`, ROC-AUC
+`0.9113`. На собственных synthetic datasets:
 
 | Dataset | Outer-train accuracy | Final test | Majority baseline |
 |---|---:|---:|---:|
-| Gaussian data | 0.9971 | 0.9933 | 0.5000 |
-| XOR data | 0.5771 | 0.5600 | 0.5000 |
-| Circle data | 0.8114 | 0.8133 | 0.8133 |
+| Gaussian | `0.9914` | `0.9933` | `0.5000` |
+| XOR | `0.4829` | `0.4133` | `0.5067` |
+| Circle | `0.8143` | `0.8133` | `0.8133` |
 
-### Анализ
-
-На гауссовых данных перцептрон показал почти идеальную точность. Это объясняется тем, что два облака можно разделить прямой линией.
-
-На XOR-данных точность оказалась близкой к случайному угадыванию. Это ожидаемо, так как классы в XOR расположены по диагоналям, и одной прямой их невозможно разделить.
-
-На данных типа окружность accuracy совпадает с majority baseline. Это не
-успешное обучение окружности, а демонстрация ограничения линейной границы при
-несбалансированном распределении классов.
-
-### Вывод
-
-Однослойный перцептрон хорошо работает на линейно разделимых данных, но плохо справляется с задачами, где требуется нелинейная разделяющая граница.
-
----
-
-## Дополнительное задание 2. Hinge loss и L2-регуляризация
-
-### 2.1. Сравнение BCE и Hinge loss
-
-| Configuration | CV mean | CV std |
-|---|---:|---:|
-| BCE, λ = 0 | 0.8826 | 0.0405 |
-| Hinge, λ = 0 | 0.9170 | 0.0196 |
-
-### Анализ
-
-Binary cross-entropy использует sigmoid-выход и метки `{0, 1}`, hinge loss —
-линейный score и метки `{-1, +1}`. Оба варианта оценивались на одинаковых
-inner folds. По CV была выбрана Hinge с `λ = 0`; после фиксации конфигурации
-outer-train accuracy равна `0.9171`, final-test accuracy — `0.8800`.
-
-### Вывод
-
-Наблюдаемое преимущество CV относится только к одному seed и не доказывает,
-что Hinge универсально лучше BCE.
-
----
-
-### 2.2. L2-регуляризация
-
-| BCE λ | CV mean | CV std |
-|---:|---:|---:|
-| 0.0 | 0.8826 | 0.0405 |
-| 0.001 | 0.8826 | 0.0405 |
-| 0.01 | 0.8826 | 0.0405 |
-| 0.1 | 0.8742 | 0.0422 |
-| 1.0 | 0.8742 | 0.0321 |
-
-### Анализ
-
-L2-варианты сравниваются по CV mean/std, а не по outer test. При равных mean
-selection использует меньший std, затем исходный порядок конфигураций.
-
-### Вывод
-
-Отдельный L2-вариант по этому запуску не объявляется универсально лучшим.
-
----
-
-## Дополнительное задание 3. Метрики качества и анализ ошибок
-
-### Метрики на тестовой выборке
-
-| Метрика | Значение |
-|---|---:|
-| Accuracy | 0.8600 |
-| Precision | 0.8068 |
-| Recall | 0.9467 |
-| F1-score | 0.8712 |
-| ROC-AUC | 0.9116 |
-
-### Confusion matrix
-
-|  | Predicted 1 | Predicted 0 |
-|---|---:|---:|
-| Actual 1 | TP = 71 | FN = 4 |
-| Actual 0 | FP = 17 | TN = 58 |
-
-### Анализ
-
-Это одна финальная оценка заранее заданной BCE-конфигурации. ROC-AUC
-вычисляется по вероятностям класса 1 с корректной обработкой ties через
-rank-based формулу, а не по бинарным предсказаниям.
-
-### Вывод
-
-Метрики не использовались для выбора конфигурации по outer test.
-
----
-
-## Дополнительное задание 4. Momentum
-
-Был реализован градиентный спуск с моментом и проведено сравнение с обычным mini-batch SGD.
-
-### Результаты
-
-| Optimizer | CV mean | CV std |
-|---|---:|---:|
-| SGD | 0.8826 | 0.0405 |
-| Momentum β = 0.5 | 0.8826 | 0.0405 |
-| Momentum β = 0.9 | 0.8826 | 0.0405 |
-| Momentum β = 0.99 | 0.8827 | 0.0281 |
-
-### Анализ
-
-Momentum выбирается только по одинаковым inner folds. В этом запуске выбран
-`β = 0.99`; после полного refit outer-train accuracy равна `0.9000`, а
-final-test accuracy — `0.8600`.
-
-### Вывод
-
-По одному seed нельзя утверждать, что `β = 0.99` универсально лучше.
-
----
-
-## Дополнительное задание 5. Кросс-валидация и подбор гиперпараметров
-
-Была реализована 5-кратная кросс-валидация для подбора:
-
-- learning rate `η`;
-- `batch_size`.
-
-Кросс-валидация выполнялась только на обучающей выборке. Тестовая выборка использовалась только для финальной оценки.
-
-### Лучшие гиперпараметры
-
-| Параметр | Значение |
-|---|---:|
-| Learning rate `η` | 0.5 |
-| Batch size | 32 |
-| CV mean accuracy | 0.8883 |
-| CV std accuracy | 0.0413 |
-
-Комбинация выбрана по максимальному CV mean; при равенстве используется
-меньший CV std, затем исходный порядок конфигураций.
-
-### Финальная модель
-
-| Метрика | Значение |
-|---|---:|
-| Outer-train accuracy | 0.8829 |
-| Final-test accuracy | 0.8600 |
-
-### Анализ
-
-Каждая fold получает собственный scaler и модель. После выбора scaler и
-модель создаются заново и обучаются на полном outer train без передачи outer
-test как validation.
-
-### Вывод
-
-Для одного seed выбраны `η = 0.5`, `batch_size = 32`; multiple-seed evaluation
-остаётся последующей работой.
-
----
-
-## Общий вывод
-
-В ходе лабораторной работы был реализован однослойный перцептрон с нуля. Были реализованы все основные этапы машинного обучения:
-
-1. Генерация и подготовка данных.
-2. Стратифицированное разделение train/test.
-3. Z-score стандартизация.
-4. Реализация sigmoid, forward pass и binary cross-entropy.
-5. Обучение mini-batch gradient descent.
-6. Визуализация loss и разделяющей границы.
-7. Анализ влияния learning rate, batch size и инициализации.
-8. Реализация собственного генератора данных.
-9. Реализация Hinge loss и L2-регуляризации.
-10. Вычисление precision, recall, F1-score и ROC-AUC.
-11. Реализация momentum.
-12. Реализация 5-fold cross-validation.
-
-Однослойный перцептрон хорошо показал себя на линейно разделимых данных, но плохо справился с нелинейными задачами, такими как XOR. Это связано с тем, что его разделяющая граница является прямой линией.
-
-Наиболее важный вывод: однослойный перцептрон является простым и интерпретируемым линейным классификатором, который хорошо подходит для линейно разделимых задач, но требует нелинейных признаков или скрытых слоёв для решения более сложных задач.
+Circle accuracy совпадает с majority baseline. Это демонстрирует ограничение
+линейной границы, а не успешное обучение круговой границы.

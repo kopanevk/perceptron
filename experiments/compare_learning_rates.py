@@ -1,10 +1,11 @@
 from sklearn.datasets import make_classification
 
-from model_selection import (
+from linear_to_neural.model_selection import (
     ModelConfiguration,
     run_evaluation_protocol,
     stratified_train_test_split,
 )
+from linear_to_neural.models import LogisticRegressionFromScratch
 
 
 def _print_cv_results(result):
@@ -34,7 +35,10 @@ def main() -> None:
         features, targets, test_size=0.3, random_state=42
     )
     configurations = [
-        ModelConfiguration(learning_rate=learning_rate)
+        ModelConfiguration(
+            model_class=LogisticRegressionFromScratch,
+            learning_rate=learning_rate,
+        )
         for learning_rate in (0.001, 0.01, 0.5, 1.0)
     ]
     result = run_evaluation_protocol(

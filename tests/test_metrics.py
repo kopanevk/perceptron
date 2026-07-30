@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from sklearn.metrics import roc_auc_score
 
-from metrics import roc_auc_score_manual
+from linear_to_neural.metrics import roc_auc_score_from_scratch
 
 
 AUC_TOLERANCE = 1e-12
@@ -12,7 +12,7 @@ def test_roc_auc_is_one_for_perfect_ranking():
     targets = np.array([0, 0, 1, 1])
     scores = np.array([0.1, 0.2, 0.8, 0.9])
 
-    assert roc_auc_score_manual(targets, scores) == pytest.approx(
+    assert roc_auc_score_from_scratch(targets, scores) == pytest.approx(
         1.0, abs=AUC_TOLERANCE
     )
 
@@ -21,7 +21,7 @@ def test_roc_auc_is_zero_for_reversed_ranking():
     targets = np.array([0, 0, 1, 1])
     scores = np.array([0.9, 0.8, 0.2, 0.1])
 
-    assert roc_auc_score_manual(targets, scores) == pytest.approx(
+    assert roc_auc_score_from_scratch(targets, scores) == pytest.approx(
         0.0, abs=AUC_TOLERANCE
     )
 
@@ -30,7 +30,7 @@ def test_roc_auc_is_half_when_all_scores_are_tied():
     targets = np.array([0, 1, 0, 1, 1, 0])
     scores = np.ones_like(targets, dtype=float)
 
-    assert roc_auc_score_manual(targets, scores) == pytest.approx(
+    assert roc_auc_score_from_scratch(targets, scores) == pytest.approx(
         0.5, abs=AUC_TOLERANCE
     )
 
@@ -39,7 +39,7 @@ def test_roc_auc_with_multiple_ties_matches_sklearn():
     targets = np.array([0, 1, 0, 1, 0, 1, 1, 0])
     scores = np.array([0.1, 0.8, 0.4, 0.8, 0.4, 0.4, 0.6, 0.1])
 
-    custom_auc = roc_auc_score_manual(targets, scores)
+    custom_auc = roc_auc_score_from_scratch(targets, scores)
     reference_auc = roc_auc_score(targets, scores)
 
     assert custom_auc == pytest.approx(reference_auc, abs=AUC_TOLERANCE)
@@ -67,7 +67,7 @@ def test_roc_auc_regression_for_repeated_fpr_steps():
         ]
     )
 
-    custom_auc = roc_auc_score_manual(targets, scores)
+    custom_auc = roc_auc_score_from_scratch(targets, scores)
     reference_auc = roc_auc_score(targets, scores)
 
     assert custom_auc == pytest.approx(reference_auc, abs=AUC_TOLERANCE)
@@ -79,7 +79,7 @@ def test_roc_auc_regression_for_repeated_fpr_steps():
 )
 def test_roc_auc_requires_both_classes(targets):
     with pytest.raises(ValueError, match="both classes"):
-        roc_auc_score_manual(targets, np.arange(4, dtype=float))
+        roc_auc_score_from_scratch(targets, np.arange(4, dtype=float))
 
 
 @pytest.mark.parametrize(
@@ -91,4 +91,4 @@ def test_roc_auc_requires_both_classes(targets):
 )
 def test_roc_auc_requires_one_dimensional_inputs(targets, scores):
     with pytest.raises(ValueError, match="one-dimensional"):
-        roc_auc_score_manual(targets, scores)
+        roc_auc_score_from_scratch(targets, scores)

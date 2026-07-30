@@ -3,15 +3,15 @@ import inspect
 import numpy as np
 import pytest
 
-import model_selection
-from model_selection import (
+import linear_to_neural.model_selection as model_selection
+from linear_to_neural.model_selection import (
     ModelConfiguration,
     cross_validate_configuration,
     select_best_configuration,
     stratified_k_fold,
     stratified_train_test_split,
 )
-from preprocessing import StandardScalerFromScratch
+from linear_to_neural.preprocessing import StandardScalerFromScratch
 
 
 def _dataset(n_samples=40):
@@ -37,7 +37,7 @@ class SpyScaler(StandardScalerFromScratch):
 class SpyModel:
     instances = []
 
-    def __init__(self, n_features, **kwargs):
+    def __init__(self, **kwargs):
         self.fit_features = None
         self.fit_targets = None
         self.validation_features = None
@@ -46,18 +46,19 @@ class SpyModel:
 
     def fit(
         self,
-        X_train,
-        y_train,
-        X_val=None,
-        y_val=None,
-        **kwargs,
+        features,
+        targets,
+        *,
+        validation_data=None,
     ):
-        self.fit_features = np.array(X_train, copy=True)
-        self.fit_targets = np.array(y_train, copy=True)
+        self.fit_features = np.array(features, copy=True)
+        self.fit_targets = np.array(targets, copy=True)
         self.validation_features = (
-            None if X_val is None else np.array(X_val, copy=True)
+            None
+            if validation_data is None
+            else np.array(validation_data[0], copy=True)
         )
-        values, counts = np.unique(y_train, return_counts=True)
+        values, counts = np.unique(targets, return_counts=True)
         self.majority_class = values[np.argmax(counts)]
         return self
 
@@ -127,12 +128,11 @@ def test_each_fold_scaler_is_fit_only_on_fold_train(monkeypatch):
     features, targets = _dataset()
     folds = stratified_k_fold(targets, n_splits=4, random_state=5)
     monkeypatch.setattr(model_selection, "StandardScalerFromScratch", SpyScaler)
-    monkeypatch.setattr(model_selection, "SingleLayerPerceptron", SpyModel)
 
     cross_validate_configuration(
         features,
         targets,
-        ModelConfiguration(epochs=1),
+        ModelConfiguration(model_class=SpyModel, epochs=1),
         folds=4,
         random_state=5,
     )
@@ -148,12 +148,11 @@ def test_validation_outlier_does_not_affect_fold_train_statistics(monkeypatch):
     first_train, first_validation = folds[0]
     features[first_validation[0], 0] = 1_000_000.0
     monkeypatch.setattr(model_selection, "StandardScalerFromScratch", SpyScaler)
-    monkeypatch.setattr(model_selection, "SingleLayerPerceptron", SpyModel)
 
     cross_validate_configuration(
         features,
         targets,
-        ModelConfiguration(epochs=1),
+        ModelConfiguration(model_class=SpyModel, epochs=1),
         folds=4,
         random_state=17,
     )
@@ -168,10 +167,12 @@ def test_validation_outlier_does_not_affect_fold_train_statistics(monkeypatch):
 
 def test_cross_validation_creates_a_new_model_for_each_fold(monkeypatch):
     features, targets = _dataset()
-    monkeypatch.setattr(model_selection, "SingleLayerPerceptron", SpyModel)
-
     cross_validate_configuration(
-        features, targets, ModelConfiguration(epochs=1), folds=5, random_state=3
+        features,
+        targets,
+        ModelConfiguration(model_class=SpyModel, epochs=1),
+        folds=5,
+        random_state=3,
     )
 
     assert len(SpyModel.instances) == 5
@@ -181,10 +182,13 @@ def test_cross_validation_creates_a_new_model_for_each_fold(monkeypatch):
 def test_cross_validation_creates_a_new_scaler_for_each_fold(monkeypatch):
     features, targets = _dataset()
     monkeypatch.setattr(model_selection, "StandardScalerFromScratch", SpyScaler)
-    monkeypatch.setattr(model_selection, "SingleLayerPerceptron", SpyModel)
 
     cross_validate_configuration(
-        features, targets, ModelConfiguration(epochs=1), folds=5, random_state=3
+        features,
+        targets,
+        ModelConfiguration(model_class=SpyModel, epochs=1),
+        folds=5,
+        random_state=3,
     )
 
     assert len(SpyScaler.instances) == 5

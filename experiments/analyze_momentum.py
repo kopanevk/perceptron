@@ -1,16 +1,17 @@
 from sklearn.datasets import make_classification
 
-from model_selection import (
+from linear_to_neural.model_selection import (
     ModelConfiguration,
     run_evaluation_protocol,
     stratified_train_test_split,
 )
+from linear_to_neural.models import LogisticRegressionFromScratch
 
 
 def _label(configuration):
-    if not configuration.use_momentum:
+    if configuration.momentum == 0.0:
         return "SGD"
-    return f"Momentum beta={configuration.beta:g}"
+    return f"Logistic momentum={configuration.momentum:g}"
 
 
 def main() -> None:
@@ -26,10 +27,18 @@ def main() -> None:
         features, targets, test_size=0.3, random_state=42
     )
     configurations = [
-        ModelConfiguration(use_momentum=False, beta=0.0),
-        ModelConfiguration(use_momentum=True, beta=0.5),
-        ModelConfiguration(use_momentum=True, beta=0.9),
-        ModelConfiguration(use_momentum=True, beta=0.99),
+        ModelConfiguration(
+            model_class=LogisticRegressionFromScratch, momentum=0.0
+        ),
+        ModelConfiguration(
+            model_class=LogisticRegressionFromScratch, momentum=0.5
+        ),
+        ModelConfiguration(
+            model_class=LogisticRegressionFromScratch, momentum=0.9
+        ),
+        ModelConfiguration(
+            model_class=LogisticRegressionFromScratch, momentum=0.99
+        ),
     ]
     result = run_evaluation_protocol(
         split,
@@ -53,7 +62,7 @@ def main() -> None:
     print(f"Selected optimizer:         {_label(result.selection.best_configuration)}")
     print(f"Final outer-train accuracy: {result.train_metric:.4f}")
     print(f"Final test accuracy:        {result.test_metric:.4f}")
-    print("A single seed is insufficient for a universal claim about beta.")
+    print("A single seed is insufficient for a universal momentum claim.")
 
 
 if __name__ == "__main__":

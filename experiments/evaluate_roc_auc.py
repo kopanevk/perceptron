@@ -1,18 +1,19 @@
 from sklearn.datasets import make_classification
 
-from metrics import (
+from linear_to_neural.metrics import (
     accuracy_score,
     confusion_matrix_values,
     f1_score,
     precision_score,
     recall_score,
-    roc_auc_score_manual,
+    roc_auc_score_from_scratch,
 )
-from model_selection import (
+from linear_to_neural.model_selection import (
     ModelConfiguration,
     fit_final_configuration,
     stratified_train_test_split,
 )
+from linear_to_neural.models import LogisticRegressionFromScratch
 
 
 def main() -> None:
@@ -28,10 +29,10 @@ def main() -> None:
         features, targets, test_size=0.3, random_state=42
     )
     configuration = ModelConfiguration(
+        model_class=LogisticRegressionFromScratch,
         learning_rate=0.1,
         batch_size=32,
         epochs=100,
-        loss_type="bce",
     )
     fitted = fit_final_configuration(
         split.train_features,
@@ -42,16 +43,19 @@ def main() -> None:
 
     test_features = fitted.scaler.transform(split.test_features)
     test_predictions = fitted.model.predict(test_features)
-    test_scores = fitted.model.forward(test_features)
+    test_scores = fitted.model.predict_proba(test_features)[:, 1]
     tp, tn, fp, fn = confusion_matrix_values(split.test_targets, test_predictions)
 
-    print("Final test metrics for a pre-specified BCE configuration")
+    print("Final test metrics for a pre-specified logistic configuration")
     print("-" * 56)
     print(f"Accuracy:  {accuracy_score(split.test_targets, test_predictions):.4f}")
     print(f"Precision: {precision_score(split.test_targets, test_predictions):.4f}")
     print(f"Recall:    {recall_score(split.test_targets, test_predictions):.4f}")
     print(f"F1-score:  {f1_score(split.test_targets, test_predictions):.4f}")
-    print(f"ROC-AUC:   {roc_auc_score_manual(split.test_targets, test_scores):.4f}")
+    print(
+        f"ROC-AUC:   "
+        f"{roc_auc_score_from_scratch(split.test_targets, test_scores):.4f}"
+    )
     print("-" * 56)
     print(f"TP={tp}, TN={tn}, FP={fp}, FN={fn}")
     print("ROC-AUC is computed from probabilities, not thresholded class labels.")

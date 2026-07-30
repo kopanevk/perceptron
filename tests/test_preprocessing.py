@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from preprocessing import StandardScalerFromScratch
+from linear_to_neural.preprocessing import StandardScalerFromScratch
 
 
 def test_fit_returns_self():

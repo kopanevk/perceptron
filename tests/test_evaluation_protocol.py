@@ -2,8 +2,8 @@ from dataclasses import replace
 
 import numpy as np
 
-import model_selection
-from model_selection import (
+import linear_to_neural.model_selection as model_selection
+from linear_to_neural.model_selection import (
     ModelConfiguration,
     evaluate_fitted_configuration,
     fit_final_configuration,
@@ -11,8 +11,8 @@ from model_selection import (
     select_best_configuration,
     stratified_train_test_split,
 )
-from perceptron import SingleLayerPerceptron
-from preprocessing import StandardScalerFromScratch
+from linear_to_neural.models import LogisticRegressionFromScratch
+from linear_to_neural.preprocessing import StandardScalerFromScratch
 
 
 def _outer_split():
@@ -25,10 +25,14 @@ def _outer_split():
     )
 
 
-def _configurations():
+def _configurations(model_class=LogisticRegressionFromScratch):
     return [
-        ModelConfiguration(learning_rate=0.01, epochs=3, batch_size=8),
-        ModelConfiguration(learning_rate=0.1, epochs=3, batch_size=8),
+        ModelConfiguration(
+            model_class=model_class, learning_rate=0.01, epochs=3, batch_size=8
+        ),
+        ModelConfiguration(
+            model_class=model_class, learning_rate=0.1, epochs=3, batch_size=8
+        ),
     ]
 
 
@@ -44,19 +48,18 @@ class ProtocolSpyModel:
     fit_calls = []
     predict_calls = []
 
-    def __init__(self, n_features, **kwargs):
+    def __init__(self, **kwargs):
         self.majority_class = 0
 
-    def fit(self, X_train, y_train, X_val=None, y_val=None, **kwargs):
+    def fit(self, features, targets, *, validation_data=None):
         type(self).fit_calls.append(
             {
-                "features": np.array(X_train, copy=True),
-                "targets": np.array(y_train, copy=True),
-                "validation_features": X_val,
-                "validation_targets": y_val,
+                "features": np.array(features, copy=True),
+                "targets": np.array(targets, copy=True),
+                "validation_data": validation_data,
             }
         )
-        values, counts = np.unique(y_train, return_counts=True)
+        values, counts = np.unique(targets, return_counts=True)
         self.majority_class = values[np.argmax(counts)]
         return self
 
@@ -72,7 +75,6 @@ def _install_protocol_spies(monkeypatch):
     monkeypatch.setattr(
         model_selection, "StandardScalerFromScratch", ProtocolSpyScaler
     )
-    monkeypatch.setattr(model_selection, "SingleLayerPerceptron", ProtocolSpyModel)
 
 
 def test_hyperparameter_selection_never_fits_on_outer_test(monkeypatch):
@@ -83,7 +85,7 @@ def test_hyperparameter_selection_never_fits_on_outer_test(monkeypatch):
     _install_protocol_spies(monkeypatch)
 
     run_evaluation_protocol(
-        split, _configurations(), folds=4, random_state=31
+        split, _configurations(ProtocolSpyModel), folds=4, random_state=31
     )
 
     assert all(
@@ -97,7 +99,7 @@ def test_final_scaler_is_fit_once_on_full_outer_train(monkeypatch):
     _install_protocol_spies(monkeypatch)
 
     run_evaluation_protocol(
-        split, _configurations(), folds=4, random_state=31
+        split, _configurations(ProtocolSpyModel), folds=4, random_state=31
     )
 
     full_train_calls = [
@@ -114,7 +116,7 @@ def test_final_model_is_fit_once_on_full_outer_train(monkeypatch):
     _install_protocol_spies(monkeypatch)
 
     run_evaluation_protocol(
-        split, _configurations(), folds=4, random_state=31
+        split, _configurations(ProtocolSpyModel), folds=4, random_state=31
     )
 
     final_calls = [
@@ -131,7 +133,7 @@ def test_outer_test_is_used_only_by_final_evaluation(monkeypatch):
     _install_protocol_spies(monkeypatch)
 
     run_evaluation_protocol(
-        split, _configurations(), folds=4, random_state=31
+        split, _configurations(ProtocolSpyModel), folds=4, random_state=31
     )
 
     test_sized_predictions = [
@@ -185,20 +187,21 @@ def test_final_model_does_not_receive_outer_test_as_validation(monkeypatch):
     _install_protocol_spies(monkeypatch)
 
     run_evaluation_protocol(
-        split, _configurations(), folds=4, random_state=31
+        split, _configurations(ProtocolSpyModel), folds=4, random_state=31
     )
 
     final_call = ProtocolSpyModel.fit_calls[-1]
-    assert final_call["validation_features"] is None
-    assert final_call["validation_targets"] is None
+    assert final_call["validation_data"] is None
 
 
 def test_current_model_fit_works_without_validation():
     features = np.array([[-1.0], [1.0], [-2.0], [2.0]])
     targets = np.array([0, 1, 0, 1])
-    model = SingleLayerPerceptron(n_features=1, random_state=7)
+    model = LogisticRegressionFromScratch(
+        epochs=2, learning_rate=0.1, batch_size=2, random_state=7
+    )
 
-    model.fit(features, targets, epochs=2, lr=0.1, batch_size=2)
+    model.fit(features, targets)
 
-    assert len(model.train_losses) == 2
-    assert model.val_losses == []
+    assert len(model.history_["train_loss"]) == 2
+    assert model.history_["validation_loss"] == []

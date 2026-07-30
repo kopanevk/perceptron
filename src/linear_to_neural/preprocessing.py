@@ -13,7 +13,6 @@ class StandardScalerFromScratch:
     @staticmethod
     def _validate_features(features):
         array = np.asarray(features)
-
         if array.ndim != 2:
             raise ValueError("features must be a two-dimensional array")
         if array.shape[0] == 0 or array.shape[1] == 0:
@@ -22,19 +21,14 @@ class StandardScalerFromScratch:
             raise ValueError("features must contain numeric values")
         if not np.all(np.isfinite(array)):
             raise ValueError("features must contain only finite values")
-
         return array
 
     def fit(self, features):
         array = self._validate_features(features)
         float_array = np.asarray(array, dtype=float)
-
-        mean = np.mean(float_array, axis=0)
+        self.mean_ = np.mean(float_array, axis=0)
         scale = np.std(float_array, axis=0)
-        scale = np.where(scale == 0.0, 1.0, scale)
-
-        self.mean_ = mean
-        self.scale_ = scale
+        self.scale_ = np.where(scale == 0.0, 1.0, scale)
         self.n_features_in_ = array.shape[1]
         self.is_fitted_ = True
         return self
@@ -42,13 +36,11 @@ class StandardScalerFromScratch:
     def transform(self, features):
         if not self.is_fitted_:
             raise RuntimeError("StandardScalerFromScratch must be fit before transform")
-
         array = self._validate_features(features)
         if array.shape[1] != self.n_features_in_:
             raise ValueError(
                 "features has a different number of features than the fitted data"
             )
-
         float_array = np.array(array, dtype=float, copy=True)
         return (float_array - self.mean_) / self.scale_
 

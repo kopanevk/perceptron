@@ -1,14 +1,23 @@
 from sklearn.datasets import make_classification
 
-from model_selection import (
+from linear_to_neural.model_selection import (
     ModelConfiguration,
     run_evaluation_protocol,
     stratified_train_test_split,
 )
+from linear_to_neural.models import (
+    LinearHingeClassifierFromScratch,
+    LogisticRegressionFromScratch,
+)
 
 
 def _label(configuration):
-    return f"{configuration.loss_type.upper()}, lambda={configuration.l2_lambda:g}"
+    model_name = (
+        "Logistic"
+        if configuration.model_class is LogisticRegressionFromScratch
+        else "Linear hinge"
+    )
+    return f"{model_name}, lambda={configuration.l2_strength:g}"
 
 
 def main() -> None:
@@ -24,12 +33,24 @@ def main() -> None:
         features, targets, test_size=0.3, random_state=42
     )
     configurations = [
-        ModelConfiguration(loss_type="bce", l2_lambda=0.0),
-        ModelConfiguration(loss_type="hinge", l2_lambda=0.0),
-        ModelConfiguration(loss_type="bce", l2_lambda=0.001),
-        ModelConfiguration(loss_type="bce", l2_lambda=0.01),
-        ModelConfiguration(loss_type="bce", l2_lambda=0.1),
-        ModelConfiguration(loss_type="bce", l2_lambda=1.0),
+        ModelConfiguration(
+            model_class=LogisticRegressionFromScratch, l2_strength=0.0
+        ),
+        ModelConfiguration(
+            model_class=LinearHingeClassifierFromScratch, l2_strength=0.0
+        ),
+        ModelConfiguration(
+            model_class=LogisticRegressionFromScratch, l2_strength=0.001
+        ),
+        ModelConfiguration(
+            model_class=LogisticRegressionFromScratch, l2_strength=0.01
+        ),
+        ModelConfiguration(
+            model_class=LogisticRegressionFromScratch, l2_strength=0.1
+        ),
+        ModelConfiguration(
+            model_class=LogisticRegressionFromScratch, l2_strength=1.0
+        ),
     ]
     result = run_evaluation_protocol(
         split,

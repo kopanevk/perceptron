@@ -18,17 +18,11 @@ dev = [
     "pytest>=8",
 ]
 
-[tool.setuptools]
-py-modules = [
-    "data_generator",
-    "metrics",
-    "model_selection",
-    "perceptron",
-    "preprocessing",
-]
-packages = ["experiments"]
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["linear_to_neural*"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"
-pythonpath = ["."]
+pythonpath = ["src"]
 testpaths = ["tests"]
