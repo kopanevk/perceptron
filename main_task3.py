@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 
 from sklearn.datasets import make_classification
 
+from metrics import compute_roc_curve, roc_auc_score_manual
 from preprocessing import preprocess_data
 from perceptron import SingleLayerPerceptron
 
@@ -46,54 +47,6 @@ def f1_score(y_true, y_pred):
         return 0.0
 
     return 2 * precision * recall / (precision + recall)
-
-
-def compute_roc_curve(y_true, y_scores):
-    """
-    y_true: настоящие метки 0/1
-    y_scores: вероятности класса 1
-    """
-    thresholds = np.sort(np.unique(y_scores))[::-1]
-
-    # Добавляем крайние пороги
-    thresholds = np.concatenate(([1.1], thresholds, [-0.1]))
-
-    tpr_values = []
-    fpr_values = []
-
-    for threshold in thresholds:
-        y_pred = (y_scores >= threshold).astype(int)
-
-        TP, TN, FP, FN = confusion_matrix_values(y_true, y_pred)
-
-        if TP + FN == 0:
-            TPR = 0.0
-        else:
-            TPR = TP / (TP + FN)
-
-        if FP + TN == 0:
-            FPR = 0.0
-        else:
-            FPR = FP / (FP + TN)
-
-        tpr_values.append(TPR)
-        fpr_values.append(FPR)
-
-    return np.array(fpr_values), np.array(tpr_values), thresholds
-
-
-def roc_auc_score_manual(y_true, y_scores):
-    fpr, tpr, thresholds = compute_roc_curve(y_true, y_scores)
-
-    # Сортируем по FPR, чтобы корректно посчитать площадь
-    sorted_indices = np.argsort(fpr)
-    fpr = fpr[sorted_indices]
-    tpr = tpr[sorted_indices]
-
-    auc = np.trapezoid(tpr, fpr)
-
-
-    return auc
 
 
 def plot_roc_curve(y_true, y_scores):

@@ -51,13 +51,8 @@ class SingleLayerPerceptron:
         else:
             raise ValueError("Unknown loss_type. Use: bce or hinge")
 
-    def compute_bce_loss(self, y_true, y_pred):
-        eps = 1e-15
-        y_pred = np.clip(y_pred, eps, 1 - eps)
-
-        loss = -np.mean(
-            y_true * np.log(y_pred) + (1 - y_true) * np.log(1 - y_pred)
-        )
+    def compute_bce_loss(self, y_true, logits):
+        loss = np.mean(np.logaddexp(0.0, logits) - y_true * logits)
 
         l2_penalty = self.l2_lambda * np.sum(self.w ** 2) / 2
 
@@ -129,7 +124,7 @@ class SingleLayerPerceptron:
 
                     if np.any(mask):
                         dw = -np.dot(X_batch[mask].T, y_batch[mask]) / len(y_batch)
-                        db = -np.mean(y_batch[mask])
+                        db = -np.sum(y_batch[mask]) / len(y_batch)
                     else:
                         dw = np.zeros_like(self.w)
                         db = 0.0
@@ -149,8 +144,8 @@ class SingleLayerPerceptron:
                     self.w -= lr * dw
                     self.b -= lr * db
 
-            train_pred = self.forward(X_train)
-            val_pred = self.forward(X_val)
+            train_pred = self.forward_linear(X_train)
+            val_pred = self.forward_linear(X_val)
 
             train_loss = self.compute_loss(y_train, train_pred)
             val_loss = self.compute_loss(y_val, val_pred)
