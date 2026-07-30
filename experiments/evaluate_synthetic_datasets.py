@@ -1,3 +1,8 @@
+"""This module demonstrates one controlled configuration.
+
+Use ``run_linear_benchmark`` for repeated evaluation.
+"""
+
 import numpy as np
 
 from linear_to_neural.datasets import (
@@ -62,7 +67,7 @@ def _evaluate_dataset(features, targets, name):
 def main() -> None:
     datasets = [
         (
-            "Gaussian linearly separable data",
+            "Well-separated Gaussian blobs",
             *generate_gaussian_data(
                 n_samples=500,
                 center_0=(-2, -2),

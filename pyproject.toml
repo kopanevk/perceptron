@@ -18,9 +18,14 @@ dev = [
     "pytest>=8",
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["linear_to_neural*"]
+[tool.setuptools]
+packages = [
+    "linear_to_neural",
+    "linear_to_neural.datasets",
+    "linear_to_neural.models",
+    "experiments",
+]
+package-dir = {"" = "src", "experiments" = "experiments"}
 
 [tool.pytest.ini_options]
 addopts = "-ra"

@@ -1,3 +1,8 @@
+"""This module demonstrates one controlled configuration.
+
+Use ``run_linear_benchmark`` for repeated evaluation.
+"""
+
 from sklearn.datasets import make_classification
 
 from linear_to_neural.model_selection import (
