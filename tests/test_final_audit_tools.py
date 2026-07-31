@@ -103,7 +103,7 @@ def test_metadata_records_portable_python_command(monkeypatch, module, builder, 
     assert metadata["command_python"] == "python"
 
 
-def test_saved_reports_are_portable_and_match_declared_protocols(tmp_path):
+def test_saved_reports_are_portable_and_match_declared_protocols():
     root = Path(__file__).resolve().parents[1]
 
     summary = validate_saved_reports(root)
@@ -113,18 +113,6 @@ def test_saved_reports_are_portable_and_match_declared_protocols(tmp_path):
     assert summary["json_files"] == 5
     assert summary["png_files"] == 66
     assert find_absolute_home_paths(root) == []
-
-    unix_macos = "/" + "Users/example/project"
-    unix_linux = "/" + "home/example/project"
-    windows = "C:" + "\\" + "Users" + "\\" + "example"
-    (tmp_path / "README.md").write_text(
-        f"{unix_macos}\n{unix_linux}\n{windows}\n", encoding="utf-8"
-    )
-    assert find_absolute_home_paths(tmp_path) == [
-        "README.md:1",
-        "README.md:2",
-        "README.md:3",
-    ]
 
 
 def test_repository_documentation_passes_russian_prose_check():

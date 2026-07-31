@@ -101,7 +101,7 @@ REPORT_SPECS = (
     ),
 )
 
-_HOME_PREFIXES = ("/" + "Users/", "/" + "home/", "C:" + "\\")
+_HOME_PREFIXES = ("/" + "Users/", "/" + "home/", "C:" + "\\\\")
 _TEXT_SUFFIXES = {".md", ".py", ".json", ".csv", ".toml", ".yml", ".yaml", ".ipynb", ".txt"}
 
 
