@@ -14,6 +14,12 @@ python -m pip install -e '.[dev]'
 python -m pytest -q
 ```
 
+PyTorch reference устанавливается отдельно и не нужен для NumPy-first API:
+
+```bash
+python -m pip install -e '.[dev,torch]'
+```
+
 Проект использует src-layout, основной package называется
 `linear_to_neural`. Editable install также устанавливает package
 `experiments`, поэтому experiment-команды не зависят от текущей директории.
@@ -588,6 +594,138 @@ loss MLP в среднем равен `0.004949` (Gaussian), `0.057323` (XOR), `
 пространства, которые комбинирует output layer; они не доказывают, что
 конкретный hidden unit буквально равен `x1*x2`.
 
+## PyTorch reference implementation
+
+PyTorch reference добавлен после ручной NumPy MLP как независимая проверка
+математики, а не как замена. NumPy версия явно показывает forward, stable BCE,
+backpropagation и SGD update. `TorchMLPNetwork` показывает ту же архитектуру
+через `nn.Module` и autograd, а `TorchMLPBinaryClassifier` добавляет небольшой
+sklearn-like wrapper с теми же input/output, history, reset и warm-start
+conventions.
+
+PyTorch доступен через optional extra `torch`; верхний
+`import linear_to_neural` не импортирует `torch` и продолжает работать для
+NumPy-only users. Reference использует только CPU и `torch.float64`, не меняя
+global default dtype:
+
+```text
+Z1     = input_hidden(X)
+A1     = tanh(Z1) или relu(Z1)
+logits = hidden_output(A1).squeeze(-1)
+```
+
+Sigmoid отсутствует внутри `forward`. Objective использует
+`binary_cross_entropy_with_logits(..., reduction="mean")` плюс явный
+weights-only penalty:
+
+```text
+0.5*l2_strength*(sum(input_hidden.weight²)
+                 + sum(hidden_output.weight²))
+```
+
+Biases не регуляризуются; `optimizer.weight_decay=0`. Обновления выполняет
+обычный `torch.optim.SGD` без momentum, dampening или Nesterov.
+
+### Parameter mapping
+
+`nn.Linear` хранит weight в транспонированной относительно NumPy convention
+ориентации:
+
+| NumPy parameter | NumPy shape | PyTorch parameter | Torch shape | Mapping |
+|---|---|---|---|---|
+| `W1` | `(n_features, hidden_units)` | `input_hidden.weight` | `(hidden_units, n_features)` | `W1.T` |
+| `b1` | `(hidden_units,)` | `input_hidden.bias` | `(hidden_units,)` | direct |
+| `W2` | `(hidden_units, 1)` | `hidden_output.weight` | `(1, hidden_units)` | `W2.T` |
+| `b2` | `(1,)` | `hidden_output.bias` | `(1,)` | direct |
+
+Transfer выполняется под `torch.no_grad()`, проверяет shapes и finite values,
+сохраняет float64 и создаёт независимые copies. Round trip
+NumPy → PyTorch → NumPy сохраняет все четыре arrays.
+
+### What parity means
+
+Exact parity означает совпадение при одинаковых parameters, CPU float64 data,
+targets, BCE/L2 convention и learning rate. Она не означает одинаковый runtime,
+GPU/MPS behaviour или stochastic trajectory при разных batch permutations и
+не устанавливает превосходство framework.
+
+В fixed-batch tests фактические worst maximum absolute differences:
+
+| Проверка | Cases/components | Worst max absolute difference | Tolerance |
+|---|---:|---:|---:|
+| Forward/hidden/probabilities/predictions | 10 | 0.00 | 1e-12 |
+| Objective, включая extreme logits | 5 | 2.22e-16 | 1e-12 |
+| Gradients W1/b1/W2/b2 | 16 | 6.94e-18 | 1e-10 |
+| One-step и ten-step update | 22 | 1.11e-16 | 1e-14 / 1e-13 |
+
+Gradient comparison покрывает tanh/ReLU, L2 `0`/`0.2` и каждый элемент всех
+четырёх parameters. После десяти deterministic full-batch steps также
+сравниваются parameters, logits и objective.
+
+## Repeated NumPy vs PyTorch experiment
+
+На каждом из 20 seeds используются один dataset, один stratified 70/30 split и
+один train-fitted raw scaler. NumPy и Torch MLP получают одинаковые scaled raw
+arrays и одну исходную NumPy parameter state, скопированную в Torch до fit.
+Geometry-informed degrees фиксированы как Gaussian `1`, XOR `2`, Circle `2`,
+Moons `3`; mapper и его отдельный scaler fit только на outer train.
+
+Repeated fits используют framework-local deterministic batch RNG. Поэтому их
+stochastic trajectories могут немного отличаться; exact trajectory parity
+доказывается отдельно на fixed full batch. Outer test не участвует в fit,
+initialization или configuration selection.
+
+Фактические outer-test `mean ± population std`:
+
+| Dataset | Model | Balanced accuracy | ROC-AUC | PR-AUC | Log loss |
+|---|---|---:|---:|---:|---:|
+| Gaussian | Majority | .5000±.0000 | .5000±.0000 | .5000±.0000 | 18.0218±.0000 |
+| Gaussian | Raw logistic | .9977±.0038 | 1.0000±.0000 | 1.0000±.0000 | .0213±.0058 |
+| Gaussian | Geometry-informed | .9977±.0038 | 1.0000±.0000 | 1.0000±.0000 | .0213±.0058 |
+| Gaussian | NumPy MLP | .9977±.0044 | 1.0000±.0001 | 1.0000±.0001 | .0065±.0094 |
+| Gaussian | PyTorch MLP | .9977±.0044 | 1.0000±.0001 | 1.0000±.0001 | .0065±.0094 |
+| XOR | Majority | .5000±.0000 | .5000±.0000 | .4977±.0189 | 17.4571±.3895 |
+| XOR | Raw logistic | .5014±.0679 | .4969±.0455 | .4961±.0591 | .6962±.0067 |
+| XOR | Geometry-informed | .9742±.0165 | .9989±.0015 | .9989±.0015 | .1651±.0155 |
+| XOR | NumPy MLP | .9760±.0146 | .9980±.0021 | .9980±.0021 | .0657±.0201 |
+| XOR | PyTorch MLP | .9760±.0151 | .9980±.0021 | .9981±.0021 | .0657±.0201 |
+| Circle | Majority | .5000±.0000 | .5000±.0000 | .8053±.0186 | 7.0165±.6694 |
+| Circle | Raw logistic | .5000±.0000 | .5094±.0311 | .8679±.0160 | .4924±.0265 |
+| Circle | Geometry-informed | .9846±.0114 | .9994±.0008 | .9999±.0002 | .1309±.0114 |
+| Circle | NumPy MLP | .9695±.0292 | .9973±.0034 | .9994±.0007 | .0583±.0234 |
+| Circle | PyTorch MLP | .9684±.0286 | .9973±.0035 | .9994±.0007 | .0584±.0236 |
+| Moons | Majority | .5000±.0000 | .5000±.0000 | .5000±.0000 | 18.0218±.0000 |
+| Moons | Raw logistic | .8787±.0185 | .9574±.0133 | .9594±.0135 | .2696±.0400 |
+| Moons | Geometry-informed | .9240±.0262 | .9804±.0117 | .9810±.0119 | .1925±.0387 |
+| Moons | NumPy MLP | .9880±.0083 | .9977±.0045 | .9970±.0076 | .0494±.0318 |
+| Moons | PyTorch MLP | .9880±.0083 | .9977±.0045 | .9970±.0077 | .0495±.0317 |
+
+Paired differences ниже равны `PyTorch MLP - NumPy MLP`. Для balanced
+accuracy, ROC-AUC и PR-AUC больше лучше; для log loss меньше лучше.
+
+| Dataset | Metric | Mean difference | 95% bootstrap CI |
+|---|---|---:|---:|
+| Gaussian | Balanced accuracy | 0.000000 | [0.000000,0.000000] |
+| Gaussian | ROC-AUC | 0.000000 | [0.000000,0.000000] |
+| Gaussian | PR-AUC | 0.000000 | [0.000000,0.000000] |
+| Gaussian | Log loss | +.000002 | [-.000001,+.000006] |
+| XOR | Balanced accuracy | +.000009 | [-.001014,+.001042] |
+| XOR | ROC-AUC | +.000027 | [-.000027,+.000089] |
+| XOR | PR-AUC | +.000027 | [-.000026,+.000089] |
+| XOR | Log loss | +.000027 | [-.000030,+.000084] |
+| Circle | Balanced accuracy | -.001107 | [-.003106,0.000000] |
+| Circle | ROC-AUC | -.000033 | [-.000082,0.000000] |
+| Circle | PR-AUC | -.000006 | [-.000016,0.000000] |
+| Circle | Log loss | +.000073 | [-.000021,+.000203] |
+| Moons | Balanced accuracy | 0.000000 | [0.000000,0.000000] |
+| Moons | ROC-AUC | -.000018 | [-.000044,0.000000] |
+| Moons | PR-AUC | -.000021 | [-.000057,0.000000] |
+| Moons | Log loss | +.000091 | [-.000029,+.000210] |
+
+Эти небольшие differences согласуются с разными mini-batch orders и не
+доказывают преимущество одного framework. Runtime также не является предметом
+сравнения: datasets малы, а Python/NumPy/PyTorch имеют разные overhead.
+
 ## Saved artifacts
 
 ```text
@@ -628,6 +766,21 @@ reports/
         ├── training_loss_{gaussian,xor,circle,moons}.png
         ├── decision_boundary_{raw_logistic,manual_logistic,numpy_mlp}_{xor,circle,moons}.png
         └── hidden_unit_{00,01,02,03}_xor.png
+└── pytorch_parity/
+    ├── tables/
+    │   ├── exact_forward_parity.csv
+    │   ├── exact_loss_parity.csv
+    │   ├── exact_gradient_parity.csv
+    │   ├── exact_update_parity.csv
+    │   ├── per_run_metrics.csv
+    │   ├── metric_summary.csv
+    │   ├── paired_comparisons.csv
+    │   └── experiment_metadata.json
+    └── figures/
+        ├── {balanced_accuracy,roc_auc,pr_auc,log_loss}_numpy_vs_torch.png
+        ├── paired_balanced_accuracy_torch_minus_numpy.png
+        ├── training_loss_{numpy,torch}_xor.png
+        └── decision_boundary_{numpy,torch}_{xor,circle,moons}.png
 ```
 
 `per_run_metrics.csv` хранит identifiers, component seeds, JSON-параметры,
@@ -650,6 +803,12 @@ summaries, 96 paired comparisons и 21 отдельную figure; общий р�
 набора равен 2 995 793 bytes. Проверка подтвердила уникальность ключей
 `dataset/seed/model`, общий paired split для шести models, отсутствие `NaN`,
 непустой log loss, raw degree 1 для MLP и фиксированные geometry degrees.
+
+PyTorch-parity artifacts содержат 400 per-run rows, 160 summaries, 64 paired
+comparisons, 53 component-level exact checks и 13 figures. Все exact checks
+имеют `passed=true`; общий размер 21 файла равен 2 588 932 bytes. Metadata
+фиксирует Torch version, CPU/float64 device contract, shared initialization,
+parameter mapping, objective, optimizer и framework-local batch protocol.
 
 ## CLI
 
@@ -689,6 +848,21 @@ python -m experiments.compare_manual_and_learned_representations
     [--show]
 ```
 
+NumPy/PyTorch parity CLI:
+
+```text
+python -m experiments.compare_numpy_and_pytorch_mlp
+    --seeds 20
+    --output-dir reports/pytorch_parity
+    --bootstrap-resamples 10000
+    --hidden-units 16
+    --max-epochs 2000
+    --batch-size 32                 # также none/full
+    --activation tanh              # также relu
+    [--no-plots]
+    [--show]
+```
+
 `--seeds N` использует воспроизводимый диапазон `0..N-1`. Графики сохраняются
 по умолчанию, `--show` выключен. Для быстрого smoke-run:
 
@@ -708,6 +882,7 @@ python -m experiments.tune_with_cross_validation
 python -m experiments.evaluate_synthetic_datasets
 python -m experiments.compare_feature_mappings
 python -m experiments.compare_manual_and_learned_representations
+python -m experiments.compare_numpy_and_pytorch_mlp
 ```
 
 Эти модули демонстрируют по одной контролируемой конфигурации. Их single-seed
@@ -717,9 +892,11 @@ python -m experiments.compare_manual_and_learned_representations
 ## Current scope
 
 Проект ограничен синтетическими binary datasets, polynomial features для ровно
-двух входных координат и NumPy MLP с одним hidden layer. MLP поддерживает только
-tanh/ReLU и обычный SGD: нет Adam, momentum, dropout, BatchNorm, early stopping,
-нескольких hidden layers или PyTorch parity. Fixed hyperparameters не означают
-универсальную optimal configuration, а MLP не гарантированно лучше ручного
-feature engineering. Real datasets, multiclass support и CI workflow остаются
-за пределами текущего этапа.
+двух входных координат и MLP с одним hidden layer. PyTorch reference проверяет
+NumPy implementation только на CPU float64. Обе версии поддерживают tanh/ReLU
+и обычный SGD: нет Adam, momentum, dropout, BatchNorm, early stopping или
+нескольких hidden layers. GPU/MPS parity и performance engineering не входят в
+этот этап; stochastic trajectories могут различаться при разных batch orders.
+Fixed hyperparameters не означают universal optimum, а MLP не гарантированно
+лучше ручного feature engineering. Real datasets, multiclass support и CI
+workflow остаются за пределами текущего этапа.

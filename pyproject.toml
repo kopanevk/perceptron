@@ -17,12 +17,16 @@ dependencies = [
 dev = [
     "pytest>=8",
 ]
+torch = [
+    "torch",
+]
 
 [tool.setuptools]
 packages = [
     "linear_to_neural",
     "linear_to_neural.datasets",
     "linear_to_neural.models",
+    "linear_to_neural.torch_models",
     "experiments",
 ]
 package-dir = {"" = "src", "experiments" = "experiments"}

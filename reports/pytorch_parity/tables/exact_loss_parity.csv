@@ -1,0 +1,6 @@
+activation,l2_strength,component,maximum_absolute_difference,maximum_relative_difference,tolerance,passed
+tanh,0.0,objective,0.0,0.0,1e-12,true
+tanh,0.2,objective,0.0,0.0,1e-12,true
+relu,0.0,objective,1.1102230246251565e-16,6.546071463690537e-17,1e-12,true
+relu,0.2,objective,2.220446049250313e-16,1.0820812226525067e-16,1e-12,true
+not_applicable,0.0,extreme_logits_bce,0.0,0.0,1e-12,true
