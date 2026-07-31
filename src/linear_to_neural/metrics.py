@@ -114,6 +114,28 @@ def f1_score(y_true, y_pred):
     return 0.0 if denominator == 0 else float(2.0 * precision * recall / denominator)
 
 
+def fbeta_score_from_scratch(y_true, y_pred, *, beta):
+    if isinstance(beta, (bool, np.bool_)) or not isinstance(
+        beta, (int, float, np.integer, np.floating)
+    ):
+        raise TypeError("beta must be a real number")
+    if not np.isfinite(beta) or beta <= 0:
+        raise ValueError("beta must be finite and positive")
+    precision = precision_score(y_true, y_pred)
+    recall = recall_score(y_true, y_pred)
+    beta_squared = float(beta) ** 2
+    denominator = beta_squared * precision + recall
+    if denominator == 0.0:
+        return 0.0
+    return float((1.0 + beta_squared) * precision * recall / denominator)
+
+
+def specificity_score(y_true, y_pred):
+    _, true_negatives, false_positives, _ = confusion_matrix_values(y_true, y_pred)
+    denominator = true_negatives + false_positives
+    return 0.0 if denominator == 0 else float(true_negatives / denominator)
+
+
 def compute_roc_curve(y_true, y_scores):
     true_array, score_array = _validate_scores(y_true, y_scores, "y_scores")
     thresholds = np.sort(np.unique(score_array))[::-1]
@@ -193,6 +215,18 @@ def binary_log_loss(y_true, probability_class_1):
             + (1 - true_array) * np.log1p(-clipped)
         )
     )
+
+
+def brier_score(y_true, probability_class_1):
+    true_array = _validate_binary_labels(y_true, "y_true")
+    probabilities = _validate_one_dimensional_numeric(
+        probability_class_1, "probability_class_1"
+    )
+    if true_array.size != probabilities.size:
+        raise ValueError("y_true and probability_class_1 must have the same length")
+    if np.any((probabilities < 0.0) | (probabilities > 1.0)):
+        raise ValueError("probability_class_1 must contain values in [0, 1]")
+    return float(np.mean((probabilities - true_array) ** 2))
 
 
 def evaluate_binary_classification(

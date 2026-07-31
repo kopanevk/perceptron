@@ -810,6 +810,126 @@ comparisons, 53 component-level exact checks и 13 figures. Все exact checks
 фиксирует Torch version, CPU/float64 device contract, shared initialization,
 parameter mapping, objective, optimizer и framework-local batch protocol.
 
+## Real dataset: Breast Cancer Wisconsin
+
+Этап 8 использует встроенный `sklearn.datasets.load_breast_cancer`: 569
+объектов и 30 числовых признаков. Датасет поставляется вместе со
+scikit-learn, поэтому эксперимент не выполняет сетевую загрузку и не хранит
+копию исходных данных в repository. После проверки формы, типов и finite
+values сохранены все строки, признаки, выбросы и коррелированные признаки;
+пропусков, бесконечных значений и точных дубликатов строк не найдено.
+
+This project is educational and is not intended for clinical diagnosis,
+treatment decisions, or medical deployment.
+
+### Why target orientation matters
+
+Исходный sklearn target кодирует `0 = malignant`, `1 = benign`. В проекте он
+явно преобразуется в `0 = benign`, `1 = malignant`; после преобразования
+получается 357 negative и 212 positive объектов. Поэтому positive-class
+probability — это `P(malignant)`, а precision, recall, F1 и F2 относятся к
+malignant. Это учебное сравнение алгоритмов на публичном диагностическом
+датасете, а не оценка пациента или clinical decision support.
+
+### Nested threshold selection
+
+Финальная оценка использует 5-fold `RepeatedStratifiedKFold` с тремя repeats
+(15 outer folds). Внутри каждого outer train общий 3-fold `StratifiedKFold`
+создаёт OOF probabilities: scaler и model fit выполняются только на inner
+train. По этим OOF predictions отдельно для каждой модели выбираются пороги,
+максимизирующие F1 и F2. Затем scaler и model заново обучаются на полном outer
+train, а закрытый outer test используется один раз для оценки. Он никогда не
+участвует в выборе порога, гиперпараметров, architecture или seed.
+
+Candidates состоят из midpoints соседних уникальных probabilities и двух
+boundary values для all-positive/all-negative predictions. Tie-breaking:
+максимум objective, затем больший recall, ближайший к 0.5 порог и, наконец,
+меньший порог. Все model hyperparameters фиксированы до просмотра outer
+results.
+
+### Default threshold vs selected threshold
+
+Средние outer-fold результаты полного запуска:
+
+| Model | F1 @ 0.5 | F1 @ inner-F1 | Recall @ 0.5 | Recall @ inner-F2 | F2 @ 0.5 | F2 @ inner-F2 |
+|---|---:|---:|---:|---:|---:|---:|
+| prior dummy | .0000 | .5429 | .0000 | 1.0000 | .0000 | .7480 |
+| custom logistic | .9702 | .9683 | .9670 | .9685 | .9682 | .9644 |
+| sklearn logistic | .9747 | .9717 | .9685 | .9733 | .9710 | .9697 |
+| NumPy MLP | .9639 | .9665 | .9607 | .9686 | .9619 | .9619 |
+| PyTorch MLP | .9655 | .9656 | .9639 | .9701 | .9644 | .9632 |
+
+Средние inner-F1 thresholds равны .5310, .4922, .6621 и .6748 для custom
+logistic, sklearn logistic, NumPy MLP и PyTorch MLP; inner-F2 thresholds —
+.3640, .3577, .2227 и .2064. F2 сильнее взвешивает recall, поэтому его пороги
+в этом запуске ниже, но итоговый trade-off также меняет precision,
+specificity, confusion matrix и predicted-positive share. Inner-selected
+порог может ухудшить отдельный outer fold или среднее. Без реальной информации
+о стоимости ошибок ни F1-, ни F2-оптимизирующий OOF threshold нельзя считать
+медицински оптимальным.
+
+### Probability quality
+
+Средние и population standard deviations по 15 outer folds:
+
+| Model | ROC-AUC | PR-AUC | Log loss | Brier score |
+|---|---:|---:|---:|---:|
+| prior dummy | .5000±.0000 | .3726±.0039 | .6603±.0021 | .2338±.0010 |
+| custom logistic | .9945±.0048 | .9931±.0055 | .0794±.0342 | .0205±.0091 |
+| sklearn logistic | .9949±.0047 | .9937±.0052 | .0740±.0276 | .0192±.0079 |
+| NumPy MLP | .9950±.0046 | .9938±.0054 | .1039±.0725 | .0214±.0123 |
+| PyTorch MLP | .9952±.0045 | .9939±.0053 | .1037±.0730 | .0215±.0123 |
+
+ROC-AUC и PR-AUC оценивают ranking и не изменяются от простого выбора
+classification threshold. Log loss и Brier оценивают probability quality, но
+не являются чистыми calibration-only метриками. Reliability diagram строится
+без fitting calibrator, с 10 quantile bins. Pooled curves и distributions —
+описательные: один объект встречается один раз в outer test каждого repeat,
+поэтому pooled points не независимы; основные summaries считаются по folds.
+
+### Linear vs neural models on real features
+
+Сравниваются ровно prior dummy, custom logistic, sklearn logistic, NumPy MLP и
+PyTorch MLP. У MLP средний ROC-AUC немного выше custom logistic (`+.00056` для
+NumPy и `+.00072` для Torch), но percentile 95% paired bootstrap CI включает
+ноль (`[-.00057, .00194]` и `[-.00043, .00208]`). При этом MLP хуже по log
+loss: разность `MLP - custom logistic` равна `+.02453 [.00176, .04720]` для
+NumPy и `+.02435 [.00117, .04780]` для Torch; для loss меньше означает лучше.
+На threshold 0.5 NumPy MLP имеет F1 difference `-.00630 [-.01291, -.00002]`,
+а Torch `-.00463 [-.01132, .00131]` относительно custom logistic. Поэтому этот
+единственный небольшой benchmark не подтверждает общее преимущество neural
+model над logistic regression.
+
+NumPy и Torch MLP начинают каждый inner/outer fit с одинаковых `W1`, `b1`,
+`W2`, `b2` и получают одинаковые scaled arrays. Они используют локальные
+детерминированные batch RNG, но framework-local permutations могут различаться.
+Этап 7 доказывает exact forward/loss/gradient/SGD parity для контролируемых
+шагов; этап 8 показывает близкое сравнительное поведение, а не exact trajectory
+parity или runtime benchmark.
+
+### Coefficient stability
+
+Для двух logistic models сохраняются standardized coefficients каждого outer
+fold. Среди наибольших mean absolute coefficients custom logistic находятся
+`radius error`, `worst texture`, `area error`, `worst radius` и `worst area`;
+их знаки были положительными во всех 15 folds. Это только устойчивость linear
+association в данном pipeline. Признаки сильно коррелированы, поэтому знак и
+magnitude могут меняться между folds и спецификациями; коэффициент не
+доказывает причинное или медицинское влияние.
+
+Полные результаты находятся в `reports/real_breast_cancer`: 12 tables (в том
+числе 8,535 outer predictions, 75 probability rows, 225 threshold rows, 132
+paired comparisons и 900 fold coefficients) и 23 отдельные figures. Для
+воспроизведения:
+
+```bash
+MPLBACKEND=Agg python -m experiments.evaluate_real_breast_cancer \
+  --outer-splits 5 --outer-repeats 3 --inner-splits 3 \
+  --output-dir reports/real_breast_cancer \
+  --bootstrap-resamples 10000 --hidden-units 16 \
+  --max-epochs 1000 --batch-size 32 --activation tanh
+```
+
 ## CLI
 
 ```text
@@ -863,6 +983,23 @@ python -m experiments.compare_numpy_and_pytorch_mlp
     [--show]
 ```
 
+Real-data nested evaluation CLI:
+
+```text
+python -m experiments.evaluate_real_breast_cancer
+    --outer-splits 5
+    --outer-repeats 3
+    --inner-splits 3
+    --output-dir reports/real_breast_cancer
+    --bootstrap-resamples 10000
+    --hidden-units 16
+    --max-epochs 1000
+    --batch-size 32
+    --activation tanh
+    [--no-plots]
+    [--show]
+```
+
 `--seeds N` использует воспроизводимый диапазон `0..N-1`. Графики сохраняются
 по умолчанию, `--show` выключен. Для быстрого smoke-run:
 
@@ -883,6 +1020,7 @@ python -m experiments.evaluate_synthetic_datasets
 python -m experiments.compare_feature_mappings
 python -m experiments.compare_manual_and_learned_representations
 python -m experiments.compare_numpy_and_pytorch_mlp
+python -m experiments.evaluate_real_breast_cancer
 ```
 
 Эти модули демонстрируют по одной контролируемой конфигурации. Их single-seed
@@ -891,12 +1029,14 @@ python -m experiments.compare_numpy_and_pytorch_mlp
 
 ## Current scope
 
-Проект ограничен синтетическими binary datasets, polynomial features для ровно
-двух входных координат и MLP с одним hidden layer. PyTorch reference проверяет
-NumPy implementation только на CPU float64. Обе версии поддерживают tanh/ReLU
-и обычный SGD: нет Adam, momentum, dropout, BatchNorm, early stopping или
-нескольких hidden layers. GPU/MPS parity и performance engineering не входят в
-этот этап; stochastic trajectories могут различаться при разных batch orders.
-Fixed hyperparameters не означают universal optimum, а MLP не гарантированно
-лучше ручного feature engineering. Real datasets, multiclass support и CI
-workflow остаются за пределами текущего этапа.
+Проект охватывает synthetic binary datasets и один небольшой public real-data
+benchmark; external, temporal, subgroup/fairness и clinical validation нет.
+Polynomial features ограничены двумя входными координатами, а MLP — одним
+hidden layer. PyTorch reference проверяет NumPy implementation только на CPU
+float64. Обе версии поддерживают tanh/ReLU и обычный SGD: нет Adam, momentum,
+dropout, BatchNorm, early stopping или нескольких hidden layers. GPU/MPS parity
+и performance engineering не входят в этот этап; stochastic trajectories могут
+различаться при разных batch orders. Fixed hyperparameters не означают
+universal optimum, MLP не гарантированно лучше logistic regression или ручного
+feature engineering. Нет missing-data pipeline, calibration fitting, feature
+selection, deployment, multiclass support или CI workflow.

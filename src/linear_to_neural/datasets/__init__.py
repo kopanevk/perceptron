@@ -5,6 +5,7 @@ from .synthetic import (
     generate_moons_dataset,
     generate_xor_data,
 )
+from .real import RealBinaryDataset, load_breast_cancer_dataset
 
 __all__ = [
     "add_label_noise",
@@ -12,4 +13,6 @@ __all__ = [
     "generate_gaussian_data",
     "generate_moons_dataset",
     "generate_xor_data",
+    "RealBinaryDataset",
+    "load_breast_cancer_dataset",
 ]

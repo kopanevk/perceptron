@@ -1,0 +1,2 @@
+dataset_name,source_name,sample_count,feature_count,negative_benign_count,positive_malignant_count,negative_benign_share,positive_malignant_share,missing_value_count,infinite_value_count,exact_duplicate_row_count,original_target_mapping,project_target_mapping
+breast_cancer_wisconsin_diagnostic,sklearn.datasets.load_breast_cancer,569,30,357,212,0.6274165202108963,0.37258347978910367,0,0,0,0=malignant;1=benign,0=benign;1=malignant
