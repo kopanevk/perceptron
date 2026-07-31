@@ -464,7 +464,7 @@ def build_representation_metadata(
         "python_version": platform.python_version(),
         "numpy_version": np.__version__,
         "sklearn_version": sklearn.__version__,
-        "command_python": sys.executable,
+        "command_python": Path(sys.executable).name,
         "seed_count": len(benchmark.experiment_seeds),
         "experiment_seeds": list(benchmark.experiment_seeds),
         "development_seeds": [],
@@ -762,4 +762,3 @@ def save_representation_results(
         handle.write("\n")
     if create_plots:
         _save_plots(benchmark, figures, show)
-

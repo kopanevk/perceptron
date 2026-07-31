@@ -1,0 +1,72 @@
+{
+  "audit_stage": 9,
+  "baseline": {
+    "branch": "audit+changes",
+    "commit": "60f387a12067a5724b3c30e29932950aa1ba9604",
+    "clean_worktree": true,
+    "pytest_passed": 344,
+    "pytest_skipped": 0
+  },
+  "dependency_versions": {
+    "python": "3.14.6",
+    "numpy": "2.5.1",
+    "scikit-learn": "1.9.0",
+    "matplotlib": "3.11.1",
+    "torch": "2.13.0",
+    "pytest": "9.1.1",
+    "pytest-cov": "7.1.0",
+    "jupyterlab": "4.6.2",
+    "nbconvert": "7.17.1",
+    "build": "1.5.0",
+    "twine": "7.0.0"
+  },
+  "findings": {
+    "critical": 0,
+    "substantial": 4,
+    "moderate": 8,
+    "notes": 3,
+    "fixed": 12,
+    "accepted": 2,
+    "unresolved": 1
+  },
+  "saved_results": {
+    "sets": 5,
+    "csv_files": 27,
+    "json_files": 5,
+    "png_files": 66
+  },
+  "notebook": {
+    "source_cells": 46,
+    "code_cells": 22,
+    "required_sections": 22,
+    "source_size_bytes": 35346,
+    "executed_size_bytes": 51717,
+    "error_outputs": 0,
+    "execution_seconds": 3.93
+  },
+  "build": {
+    "wheel": "linear_to_neural-0.1.0-py3-none-any.whl",
+    "wheel_size_bytes": 85443,
+    "sdist": "linear_to_neural-0.1.0.tar.gz",
+    "sdist_size_bytes": 103387,
+    "twine_check": "passed",
+    "clean_wheel_install": "passed",
+    "clean_import_from_site_packages": true
+  },
+  "final_tests": {
+    "pytest_passed": 358,
+    "pytest_skipped": 0,
+    "importlib_passed": 358,
+    "line_coverage_percent": 76.65,
+    "branch_coverage_percent": 67.56,
+    "combined_coverage_percent": 75.0
+  },
+  "scientific_results_changed": false,
+  "quick_verification_seconds": 8.087049667024985,
+  "readiness": "условно готов",
+  "readiness_blockers": [
+    "не выбрана лицензия",
+    "не указаны достоверные сведения об авторстве",
+    "не указан адрес репозитория"
+  ]
+}

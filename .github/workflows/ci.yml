@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  base-package:
+    name: Base package (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install .
+      - name: Verify the NumPy-first import and model
+        run: |
+          cd /tmp
+          python - <<'PY'
+          import inspect
+          import sys
+          import numpy as np
+          import linear_to_neural
+          from linear_to_neural.models import LogisticRegressionFromScratch
+
+          path = inspect.getfile(linear_to_neural)
+          assert "site-packages" in path
+          assert "torch" not in sys.modules
+          assert "matplotlib" not in sys.modules
+          features = np.array([[-1.0], [-0.5], [0.5], [1.0]])
+          targets = np.array([0, 0, 1, 1])
+          model = LogisticRegressionFromScratch(epochs=5, random_state=7)
+          assert model.fit(features, targets).predict(features).shape == (4,)
+          print(path)
+          PY
+
+  full-checks:
+    name: Tests and repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e '.[dev,torch,notebook]'
+      - run: python -m pytest -q
+      - run: python -m pytest --import-mode=importlib -q
+      - run: python tools/check_russian_documentation.py
+      - run: python tools/verify_repository.py --quick
+      - run: python -m compileall -q src experiments tests tools
+
+  build-package:
+    name: Build wheel and source archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install '.[build]'
+      - run: python -m build
+      - run: python -m twine check dist/*
+      - name: Install the wheel in a clean environment
+        run: |
+          python -m venv /tmp/linear-to-neural-wheel
+          /tmp/linear-to-neural-wheel/bin/python -m pip install --upgrade pip
+          /tmp/linear-to-neural-wheel/bin/python -m pip install dist/*.whl
+          cd /tmp
+          /tmp/linear-to-neural-wheel/bin/python - <<'PY'
+          import inspect
+          import sys
+          import linear_to_neural
+
+          path = inspect.getfile(linear_to_neural)
+          assert "site-packages" in path
+          assert "torch" not in sys.modules
+          print(path)
+          PY
+
+  notebook:
+    name: Execute the educational notebook
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e '.[dev,torch,notebook]'
+      - name: Execute notebook
+        run: |
+          MPLBACKEND=Agg python -m jupyter nbconvert \
+            --to notebook \
+            --execute notebooks/01_project_walkthrough.ipynb \
+            --output /tmp/01_project_walkthrough.executed.ipynb \
+            --ExecutePreprocessor.timeout=1200

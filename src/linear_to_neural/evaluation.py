@@ -714,7 +714,7 @@ def build_benchmark_metadata(
         "model_configurations": benchmark.model_configurations,
         "bootstrap_seed": bootstrap_seed,
         "bootstrap_resamples": bootstrap_resamples,
-        "command_python": sys.executable,
+        "command_python": Path(sys.executable).name,
     }
 
 

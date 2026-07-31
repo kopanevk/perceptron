@@ -1,7 +1,7 @@
 {
   "bootstrap_resamples": 10000,
   "bootstrap_seed": 20240501,
-  "command_python": "/Users/mac/PycharmProjects/perceptron/.venv/bin/python",
+  "command_python": "python",
   "commit_hash": "21be1291973dc0cf5d25fbd54d7b31fa848b8fea",
   "dataset_parameters": {
     "circle": {
