@@ -1,11 +1,11 @@
 # Linear Classifiers from Scratch
 
 Учебно-исследовательский проект с явными NumPy-реализациями classical
-perceptron, бинарной логистической регрессии и линейного hinge-loss
-классификатора. Repeated benchmarks сравнивают их со справочными
+perceptron, бинарной логистической регрессии, линейного hinge-loss
+классификатора и небольшой MLP. Repeated benchmarks сравнивают их со справочными
 estimator-классами scikit-learn и показывают, как ручное polynomial feature
-mapping меняет геометрию линейной модели. sklearn baselines нужны для sanity
-check и не заменяют собственные реализации.
+mapping и обучаемое hidden representation меняют геометрию модели. sklearn
+baselines нужны для sanity check и не заменяют собственные реализации.
 
 ## Installation
 
@@ -73,6 +73,96 @@ Perceptron не минимизирует BCE или hinge objective, не исп
 
 `warm_start=False` сбрасывает параметры, историю и локальный RNG;
 `warm_start=True` продолжает weights, RNG и `history_["errors"]`.
+
+### NumPy MLP from scratch
+
+`MLPBinaryClassifierFromScratch` — конкретная binary MLP ровно с одним hidden
+layer, без общего layer framework или autograd:
+
+```text
+X (m, d)
+  -> Z1 = X @ W1 + b1                 (m, h)
+  -> A1 = tanh(Z1) или ReLU(Z1)       (m, h)
+  -> z2 = A1 @ W2 + b2                (m,)
+  -> sigmoid(z2)                      (m,)
+```
+
+`W1` имеет shape `(d, h)`, `b1` — `(h,)`, `W2` — `(h, 1)`, `b2` —
+`(1,)`. Для default `d=2`, `h=16` это `2*16 + 16 + 16 + 1 = 65`
+обучаемых параметров. Tanh-слой получает Xavier uniform initialization,
+ReLU-слой — He normal initialization, output weights — Xavier uniform, biases
+нулевые. Все случайные операции используют локальный
+`np.random.default_rng(random_state)` и не меняют global NumPy RNG.
+
+Модель возвращает logits через `decision_function`, probability matrix
+`[P(0), P(1)]` через `predict_proba` и labels по правилу `logit >= 0`. Метод
+`hidden_representation` возвращает `A1`. После `fit` доступны параметры,
+`classes_`, `n_features_in_`, `hidden_units_`, `activation_`, `history_`,
+`n_iter_`, `is_fitted_` и `number_of_parameters_`.
+
+Training objective вычисляется устойчиво непосредственно из logits:
+
+```text
+mean(logaddexp(0, z2) - y*z2)
++ 0.5*l2_strength*(sum(W1^2) + sum(W2^2))
+```
+
+Biases не регуляризуются. Sigmoid реализована раздельно для положительных и
+отрицательных logits, поэтому BCE и probabilities конечны при logits
+`-1000` и `+1000`. Обучение использует обычный SGD: full batch при
+`batch_size=None` или mini-batches с сохранением последнего неполного batch.
+Validation data только записывает loss после эпохи и не влияет на updates,
+выбор параметров или число эпох.
+
+### Backpropagation
+
+Для batch размера `m` chain rule реализован вручную:
+
+```text
+dz2 = (sigmoid(z2) - y) / m
+dW2 = A1.T @ dz2[:, None] + l2_strength*W2
+db2 = sum(dz2)
+dA1 = dz2[:, None] @ W2.T
+
+dZ1 = dA1*(1 - A1^2)                 # tanh
+dZ1 = dA1*indicator(Z1 > 0)          # ReLU
+
+dW1 = X.T @ dZ1 + l2_strength*W1
+db1 = sum(dZ1, axis=0)
+```
+
+Private forward cache хранит `X`, `Z1`, `A1`, logits и probabilities. Shapes
+всех четырёх gradients проверяются явно. Update не содержит momentum или
+адаптивной логики: `parameter -= learning_rate * gradient`.
+
+### Gradient verification
+
+Central finite differences с `epsilon=1e-6` проверяют каждый элемент `W1`,
+`b1`, `W2`, `b2`. Relative error вычислен как
+`|analytical-numerical| / max(1e-12, |analytical|+|numerical|)`.
+
+| Activation / L2 | Parameter | Max absolute error | Max relative error |
+|---|---|---:|---:|
+| tanh / 0.0 | W1 | 4.66e-11 | 5.00e-10 |
+| tanh / 0.0 | b1 | 8.68e-11 | 4.31e-09 |
+| tanh / 0.0 | W2 | 3.14e-11 | 7.74e-11 |
+| tanh / 0.0 | b2 | 1.16e-11 | 3.00e-11 |
+| tanh / 0.2 | W1 | 6.00e-11 | 1.06e-09 |
+| tanh / 0.2 | b1 | 5.97e-11 | 1.55e-09 |
+| tanh / 0.2 | W2 | 6.01e-11 | 4.28e-10 |
+| tanh / 0.2 | b2 | 6.71e-11 | 1.74e-10 |
+| ReLU / 0.0 | W1 | 1.05e-10 | 1.62e-08 |
+| ReLU / 0.0 | b1 | 6.63e-11 | 5.11e-10 |
+| ReLU / 0.0 | W2 | 9.44e-11 | 1.36e-10 |
+| ReLU / 0.0 | b2 | 9.36e-11 | 2.16e-10 |
+| ReLU / 0.2 | W1 | 9.31e-11 | 7.03e-10 |
+| ReLU / 0.2 | b1 | 1.03e-10 | 5.11e-10 |
+| ReLU / 0.2 | W2 | 1.79e-10 | 1.76e-10 |
+| ReLU / 0.2 | b2 | 1.49e-10 | 3.45e-10 |
+
+Все absolute errors существенно ниже test tolerance `1e-6`. ReLU fixture
+выбран вдали от kink `Z1=0`. Отдельный deterministic test проверяет точные
+значения одного SGD update; максимальное расхождение равно `0`.
 
 В logistic и hinge моделях bias не регуляризуется. При `warm_start=False` они
 заново создают веса, momentum state, историю и локальный generator из
@@ -393,6 +483,111 @@ sklearn `n_iter_` использует другую tolerance-based stopping con
 Эти offline synthetic comparisons не являются A/B-тестом и не доказывают
 универсального превосходства конкретного degree или estimator.
 
+## Manual features vs learned representations
+
+Manual feature engineering кодирует prior knowledge явно: `x1*x2` помогает
+XOR, `x1²` и `x2²` задают подходящие координаты для Circle, а cubic terms дают
+более гибкую границу для Moons. После mapping обычная logistic regression
+остаётся линейной по параметрам и её признаки легко перечислить.
+
+MLP в основном сравнении получает только одинаково scaled raw `[x1, x2]` и
+учит nonlinear hidden representation вместе с output layer. Это снимает
+необходимость заранее указывать полезный polynomial term, но добавляет
+non-convex optimization, зависимость от initialization и больше параметров.
+Поэтому более сложная MLP не обязана быть точнее, стабильнее или дешевле
+geometry-informed baseline.
+
+## Repeated representation-learning experiment
+
+Фиксированная до просмотра outer test MLP configuration одинакова для всех
+datasets: 16 tanh units, learning rate `0.05`, 2000 epochs, batch size `32`,
+L2 `1e-4`, shuffle включён. Development seeds не использовались. На каждом из
+20 seeds все шесть моделей получают один dataset и один stratified 70/30
+outer split. Raw logistic и raw MLP получают одни и те же массивы после одного
+train-fitted raw scaler. Degree-2/3 pipelines имеют отдельные train-fitted
+mapper и scaler. Geometry-informed degrees зафиксированы заранее как
+Gaussian `1`, XOR `2`, Circle `2`, Moons `3`; outer test не передаётся в fit и
+не используется для выбора configuration.
+
+```bash
+MPLBACKEND=Agg python -m experiments.compare_manual_and_learned_representations \
+  --seeds 20 \
+  --output-dir reports/representation_learning \
+  --bootstrap-resamples 10000 \
+  --hidden-units 16 \
+  --max-epochs 2000 \
+  --batch-size 32 \
+  --activation tanh
+```
+
+Фактические outer-test результаты seeds `0..19`, `mean ± population std`:
+
+| Dataset | Model | Balanced accuracy | ROC-AUC | PR-AUC | Log loss |
+|---|---|---:|---:|---:|---:|
+| Gaussian | Majority | 0.5000 ± 0.0000 | 0.5000 ± 0.0000 | 0.5000 ± 0.0000 | 18.0218 ± 0.0000 |
+| Gaussian | Raw logistic | 0.9977 ± 0.0038 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 0.0213 ± 0.0058 |
+| Gaussian | Degree-2 logistic | 0.9970 ± 0.0045 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 0.0216 ± 0.0060 |
+| Gaussian | Degree-3 logistic | 0.9973 ± 0.0039 | 1.0000 ± 0.0001 | 1.0000 ± 0.0001 | 0.0228 ± 0.0061 |
+| Gaussian | Geometry-informed logistic | 0.9977 ± 0.0038 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 0.0213 ± 0.0058 |
+| Gaussian | Raw NumPy MLP | 0.9977 ± 0.0044 | 1.0000 ± 0.0001 | 1.0000 ± 0.0001 | 0.0065 ± 0.0094 |
+| XOR | Majority | 0.5000 ± 0.0000 | 0.5000 ± 0.0000 | 0.4977 ± 0.0189 | 17.4571 ± 0.3895 |
+| XOR | Raw logistic | 0.5014 ± 0.0679 | 0.4969 ± 0.0455 | 0.4961 ± 0.0591 | 0.6962 ± 0.0067 |
+| XOR | Degree-2 logistic | 0.9742 ± 0.0165 | 0.9989 ± 0.0015 | 0.9989 ± 0.0015 | 0.1651 ± 0.0155 |
+| XOR | Degree-3 logistic | 0.9744 ± 0.0160 | 0.9988 ± 0.0016 | 0.9988 ± 0.0016 | 0.1659 ± 0.0162 |
+| XOR | Geometry-informed logistic | 0.9742 ± 0.0165 | 0.9989 ± 0.0015 | 0.9989 ± 0.0015 | 0.1651 ± 0.0155 |
+| XOR | Raw NumPy MLP | 0.9760 ± 0.0146 | 0.9980 ± 0.0021 | 0.9980 ± 0.0021 | 0.0657 ± 0.0201 |
+| Circle | Majority | 0.5000 ± 0.0000 | 0.5000 ± 0.0000 | 0.8053 ± 0.0186 | 7.0165 ± 0.6694 |
+| Circle | Raw logistic | 0.5000 ± 0.0000 | 0.5094 ± 0.0311 | 0.8679 ± 0.0160 | 0.4924 ± 0.0265 |
+| Circle | Degree-2 logistic | 0.9846 ± 0.0114 | 0.9994 ± 0.0008 | 0.9999 ± 0.0002 | 0.1309 ± 0.0114 |
+| Circle | Degree-3 logistic | 0.9836 ± 0.0119 | 0.9993 ± 0.0008 | 0.9998 ± 0.0002 | 0.1310 ± 0.0113 |
+| Circle | Geometry-informed logistic | 0.9846 ± 0.0114 | 0.9994 ± 0.0008 | 0.9999 ± 0.0002 | 0.1309 ± 0.0114 |
+| Circle | Raw NumPy MLP | 0.9695 ± 0.0292 | 0.9973 ± 0.0034 | 0.9994 ± 0.0007 | 0.0583 ± 0.0234 |
+| Moons | Majority | 0.5000 ± 0.0000 | 0.5000 ± 0.0000 | 0.5000 ± 0.0000 | 18.0218 ± 0.0000 |
+| Moons | Raw logistic | 0.8787 ± 0.0185 | 0.9574 ± 0.0133 | 0.9594 ± 0.0135 | 0.2696 ± 0.0400 |
+| Moons | Degree-2 logistic | 0.8757 ± 0.0227 | 0.9571 ± 0.0137 | 0.9583 ± 0.0140 | 0.2718 ± 0.0419 |
+| Moons | Degree-3 logistic | 0.9240 ± 0.0262 | 0.9804 ± 0.0117 | 0.9810 ± 0.0119 | 0.1925 ± 0.0387 |
+| Moons | Geometry-informed logistic | 0.9240 ± 0.0262 | 0.9804 ± 0.0117 | 0.9810 ± 0.0119 | 0.1925 ± 0.0387 |
+| Moons | Raw NumPy MLP | 0.9880 ± 0.0083 | 0.9977 ± 0.0045 | 0.9970 ± 0.0076 | 0.0494 ± 0.0318 |
+
+Paired balanced-accuracy differences ниже означают `MLP - reference`; CI —
+percentile bootstrap среднего по 10 000 paired resamples с seed `20240601`:
+
+| Dataset | Reference | Mean difference | 95% bootstrap CI |
+|---|---|---:|---:|
+| Gaussian | Raw logistic | -0.0000 | [-0.0013, 0.0013] |
+| Gaussian | Degree 2 | 0.0007 | [-0.0010, 0.0027] |
+| Gaussian | Degree 3 | 0.0003 | [-0.0010, 0.0017] |
+| Gaussian | Geometry-informed | -0.0000 | [-0.0013, 0.0013] |
+| XOR | Raw logistic | 0.4745 | [0.4443, 0.5067] |
+| XOR | Degree 2 | 0.0018 | [-0.0048, 0.0084] |
+| XOR | Degree 3 | 0.0015 | [-0.0055, 0.0087] |
+| XOR | Geometry-informed | 0.0018 | [-0.0050, 0.0086] |
+| Circle | Raw logistic | 0.4695 | [0.4562, 0.4814] |
+| Circle | Degree 2 | -0.0152 | [-0.0276, -0.0038] |
+| Circle | Degree 3 | -0.0142 | [-0.0271, -0.0030] |
+| Circle | Geometry-informed | -0.0152 | [-0.0280, -0.0038] |
+| Moons | Raw logistic | 0.1093 | [0.1010, 0.1173] |
+| Moons | Degree 2 | 0.1123 | [0.1027, 0.1217] |
+| Moons | Degree 3 | 0.0640 | [0.0547, 0.0737] |
+| Moons | Geometry-informed | 0.0640 | [0.0547, 0.0737] |
+
+Gaussian уже решается raw logistic, и MLP не улучшает balanced accuracy. На
+XOR hidden representation даёт почти то же threshold quality, что ручной
+degree 2, без передачи polynomial features. На Circle MLP учит замкнутую
+нелинейную boundary и резко превосходит raw logistic, но degree 2 в среднем
+лучше на `0.0152` balanced accuracy. На noisy Moons MLP превосходит fixed
+degree 3 на `0.0640`; это результат данного synthetic protocol, не общее
+доказательство превосходства neural representation.
+
+Для illustrative seed `0` сохранены отдельные training curves. Final full-train
+loss MLP в среднем равен `0.004949` (Gaussian), `0.057323` (XOR), `0.047586`
+(Circle), `0.039004` (Moons). Balanced accuracy по MLP runs лежит соответственно
+в диапазонах `0.9867..1.0000`, `0.9463..1.0000`, `0.8984..1.0000` и
+`0.9733..1.0000`: failed/chance runs нет, но Circle заметно менее стабилен.
+Четыре XOR activation maps показывают обученные нелинейные разбиения raw
+пространства, которые комбинирует output layer; они не доказывают, что
+конкретный hidden unit буквально равен `x1*x2`.
+
 ## Saved artifacts
 
 ```text
@@ -419,6 +614,20 @@ reports/
         ├── decision_boundaries_degree_3.png
         ├── balanced_accuracy_by_degree.png
         └── paired_improvement_degree_2_vs_raw.png
+└── representation_learning/
+    ├── tables/
+    │   ├── per_run_metrics.csv
+    │   ├── metric_summary.csv
+    │   ├── paired_comparisons.csv
+    │   └── experiment_metadata.json
+    └── figures/
+        ├── balanced_accuracy_by_model.png
+        ├── roc_auc_by_model.png
+        ├── pr_auc_by_model.png
+        ├── paired_mlp_vs_raw_logistic.png
+        ├── training_loss_{gaussian,xor,circle,moons}.png
+        ├── decision_boundary_{raw_logistic,manual_logistic,numpy_mlp}_{xor,circle,moons}.png
+        └── hidden_unit_{00,01,02,03}_xor.png
 ```
 
 `per_run_metrics.csv` хранит identifiers, component seeds, JSON-параметры,
@@ -435,6 +644,12 @@ NumPy и sklearn реализации имеют разные overhead и алг
 Feature-mapping per-run schema дополнительно содержит degree, mapping name,
 feature names, `n_iter` и optional classical convergence. Metadata фиксирует
 точный feature ordering для каждого degree.
+
+Representation-learning artifacts содержат 480 per-run rows, 192 metric
+summaries, 96 paired comparisons и 21 отдельную figure; общий размер полного
+набора равен 2 995 793 bytes. Проверка подтвердила уникальность ключей
+`dataset/seed/model`, общий paired split для шести models, отсутствие `NaN`,
+непустой log loss, raw degree 1 для MLP и фиксированные geometry degrees.
 
 ## CLI
 
@@ -459,6 +674,21 @@ python -m experiments.compare_feature_mappings
     [--show]
 ```
 
+Representation-learning CLI:
+
+```text
+python -m experiments.compare_manual_and_learned_representations
+    --seeds 20
+    --output-dir reports/representation_learning
+    --bootstrap-resamples 10000
+    --hidden-units 16
+    --max-epochs 2000
+    --batch-size 32                 # также none/full
+    --activation tanh              # также relu
+    [--no-plots]
+    [--show]
+```
+
 `--seeds N` использует воспроизводимый диапазон `0..N-1`. Графики сохраняются
 по умолчанию, `--show` выключен. Для быстрого smoke-run:
 
@@ -477,6 +707,7 @@ python -m experiments.analyze_momentum
 python -m experiments.tune_with_cross_validation
 python -m experiments.evaluate_synthetic_datasets
 python -m experiments.compare_feature_mappings
+python -m experiments.compare_manual_and_learned_representations
 ```
 
 Эти модули демонстрируют по одной контролируемой конфигурации. Их single-seed
@@ -485,8 +716,10 @@ python -m experiments.compare_feature_mappings
 
 ## Current scope
 
-Проект пока ограничен синтетическими binary datasets и ручными polynomial
-features для ровно двух входных координат. Degree оценивается как заранее
-объявленная конфигурация и не выбирается автоматически. Здесь ещё нет NumPy
-MLP, PyTorch, representation learning, real dataset, multiclass support или CI
-workflow.
+Проект ограничен синтетическими binary datasets, polynomial features для ровно
+двух входных координат и NumPy MLP с одним hidden layer. MLP поддерживает только
+tanh/ReLU и обычный SGD: нет Adam, momentum, dropout, BatchNorm, early stopping,
+нескольких hidden layers или PyTorch parity. Fixed hyperparameters не означают
+универсальную optimal configuration, а MLP не гарантированно лучше ручного
+feature engineering. Real datasets, multiclass support и CI workflow остаются
+за пределами текущего этапа.
