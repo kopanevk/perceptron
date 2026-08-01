@@ -1,0 +1,140 @@
+{
+  "bootstrap_resamples": 10000,
+  "bootstrap_seed": 20240501,
+  "command_python": "python",
+  "commit_hash": "21be1291973dc0cf5d25fbd54d7b31fa848b8fea",
+  "dataset_parameters": {
+    "circle": {
+      "n_samples": 500,
+      "noise": 0.0,
+      "radius": 0.5
+    },
+    "gaussian_blobs": {
+      "center_0": [
+        -2.0,
+        -2.0
+      ],
+      "center_1": [
+        2.0,
+        2.0
+      ],
+      "covariance": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "n_samples": 500,
+      "noise": 0.0
+    },
+    "moons": {
+      "noise": 0.15,
+      "number_of_samples": 500
+    },
+    "xor": {
+      "n_samples": 500,
+      "noise": 0.0
+    }
+  },
+  "degrees": [
+    1,
+    2,
+    3
+  ],
+  "experiment_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "feature_names_by_degree": {
+    "1": [
+      "x1",
+      "x2"
+    ],
+    "2": [
+      "x1",
+      "x2",
+      "x1^2",
+      "x1 x2",
+      "x2^2"
+    ],
+    "3": [
+      "x1",
+      "x2",
+      "x1^2",
+      "x1 x2",
+      "x2^2",
+      "x1^3",
+      "x1^2 x2",
+      "x1 x2^2",
+      "x2^3"
+    ]
+  },
+  "model_configurations": {
+    "custom_hinge": {
+      "batch_size": 32,
+      "epochs": 100,
+      "l2_strength": 0.0,
+      "learning_rate": 0.1,
+      "momentum": 0.0,
+      "warm_start": false
+    },
+    "custom_logistic": {
+      "batch_size": 32,
+      "epochs": 100,
+      "l2_strength": 0.0,
+      "learning_rate": 0.1,
+      "momentum": 0.0,
+      "warm_start": false
+    },
+    "custom_perceptron": {
+      "early_stopping": true,
+      "learning_rate": 1.0,
+      "max_epochs": 100,
+      "shuffle": true,
+      "warm_start": false
+    },
+    "majority_dummy": {
+      "strategy": "most_frequent"
+    },
+    "sklearn_logistic": {
+      "C": 1.0,
+      "max_iter": 1000,
+      "penalty": "l2",
+      "solver": "lbfgs"
+    },
+    "sklearn_perceptron": {
+      "eta0": 1.0,
+      "max_iter": 100,
+      "penalty": null,
+      "shuffle": true,
+      "tol": 0.001
+    }
+  },
+  "numpy_version": "2.5.1",
+  "python_version": "3.14.6",
+  "seed_count": 20,
+  "sklearn_version": "1.9.0",
+  "timestamp_utc": "2026-07-30T19:30:36.217579+00:00"
+}

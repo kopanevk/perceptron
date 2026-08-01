@@ -1,0 +1,133 @@
+{
+  "batch_order_protocol": "framework-local deterministic batch RNG",
+  "bootstrap_resamples": 10000,
+  "class_counts": {
+    "benign_0": 357,
+    "malignant_1": 212
+  },
+  "commit_hash": "209490e8702cd087006daeba7b4eff887f2feaa2",
+  "dataset_name": "breast_cancer_wisconsin_diagnostic",
+  "feature_count": 30,
+  "feature_names": [
+    "mean radius",
+    "mean texture",
+    "mean perimeter",
+    "mean area",
+    "mean smoothness",
+    "mean compactness",
+    "mean concavity",
+    "mean concave points",
+    "mean symmetry",
+    "mean fractal dimension",
+    "radius error",
+    "texture error",
+    "perimeter error",
+    "area error",
+    "smoothness error",
+    "compactness error",
+    "concavity error",
+    "concave points error",
+    "symmetry error",
+    "fractal dimension error",
+    "worst radius",
+    "worst texture",
+    "worst perimeter",
+    "worst area",
+    "worst smoothness",
+    "worst compactness",
+    "worst concavity",
+    "worst concave points",
+    "worst symmetry",
+    "worst fractal dimension"
+  ],
+  "initialization_sharing": "NumPy MLP state copied to Torch for every inner and outer fit",
+  "inner_cv": {
+    "shuffle": true,
+    "splits": 3,
+    "type": "StratifiedKFold"
+  },
+  "limitations": "educational public benchmark; not clinical diagnosis or deployment",
+  "model_configurations": {
+    "custom_logistic": {
+      "batch_size": 32,
+      "epochs": 2000,
+      "l2_strength": 0.001,
+      "learning_rate": 0.05,
+      "momentum": 0.0,
+      "shuffle": true,
+      "warm_start": false
+    },
+    "numpy_mlp": {
+      "activation": "tanh",
+      "batch_size": 32,
+      "hidden_units": 16,
+      "l2_strength": 0.0001,
+      "learning_rate": 0.05,
+      "max_epochs": 1000,
+      "shuffle": true,
+      "warm_start": false
+    },
+    "prior_dummy": {
+      "strategy": "prior"
+    },
+    "sklearn_logistic": {
+      "C": 1.0,
+      "class_weight": null,
+      "max_iter": 5000,
+      "solver": "lbfgs"
+    },
+    "torch_mlp": {
+      "activation": "tanh",
+      "batch_size": 32,
+      "hidden_units": 16,
+      "l2_strength": 0.0001,
+      "learning_rate": 0.05,
+      "max_epochs": 1000,
+      "shuffle": true,
+      "warm_start": false
+    }
+  },
+  "numpy_version": "2.5.1",
+  "original_target_mapping": {
+    "0": "malignant",
+    "1": "benign"
+  },
+  "outer_cv": {
+    "repeats": 3,
+    "seed": 20240801,
+    "splits": 5,
+    "type": "RepeatedStratifiedKFold"
+  },
+  "paired_bootstrap_seed_scheme": {
+    "derivation": "np.random.SeedSequence([root_seed, component_tag, row_index]).generate_state(1, dtype=np.uint32)[0]",
+    "probability_component_tag": 90,
+    "root_seed": 20240801,
+    "row_index": "zero-based comparison_index in paired_comparisons.csv generation order",
+    "threshold_component_tag": 91
+  },
+  "positive_class": "malignant",
+  "probability_metrics": [
+    "roc_auc",
+    "pr_auc",
+    "log_loss",
+    "brier_score"
+  ],
+  "project_target_mapping": {
+    "0": "benign",
+    "1": "malignant"
+  },
+  "python_version": "3.14.6",
+  "sample_count": 569,
+  "scaler_contract": "StandardScalerFromScratch fit only on current training partition",
+  "seed_derivation": "np.random.SeedSequence([20240801, component identifiers])",
+  "sklearn_version": "1.9.0",
+  "source_loader": "sklearn.datasets.load_breast_cancer",
+  "source_paths": {
+    "evaluation": "src/linear_to_neural/real_data_evaluation.py",
+    "loader": "src/linear_to_neural/datasets/real.py"
+  },
+  "threshold_candidates": "unique-probability midpoints plus nextafter boundary candidates for all-positive/all-negative",
+  "threshold_tie_breaking": "objective, recall, distance to 0.5, lower threshold",
+  "timestamp_utc": "2026-07-31T06:54:24.977650+00:00",
+  "torch_version": "2.13.0"
+}

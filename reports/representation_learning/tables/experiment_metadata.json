@@ -1,0 +1,144 @@
+{
+  "bootstrap_resamples": 10000,
+  "bootstrap_seed": 20240601,
+  "command_python": "python",
+  "commit_hash": "dc4ee2e6a8b6a9691546877e784e25b9e444410e",
+  "dataset_parameters": {
+    "circle": {
+      "n_samples": 500,
+      "noise": 0.0,
+      "radius": 0.5
+    },
+    "gaussian_blobs": {
+      "center_0": [
+        -2.0,
+        -2.0
+      ],
+      "center_1": [
+        2.0,
+        2.0
+      ],
+      "covariance": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "n_samples": 500,
+      "noise": 0.0
+    },
+    "moons": {
+      "noise": 0.15,
+      "number_of_samples": 500
+    },
+    "xor": {
+      "n_samples": 500,
+      "noise": 0.0
+    }
+  },
+  "development_seeds": [],
+  "experiment_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "geometry_informed_degrees": {
+    "circle": 2,
+    "gaussian_blobs": 1,
+    "moons": 3,
+    "xor": 2
+  },
+  "mlp_architecture": {
+    "activation": "tanh",
+    "bias_initialization": "zeros",
+    "hidden_layers": 1,
+    "hidden_units": 16,
+    "input_features": 2,
+    "input_initialization": "Xavier uniform",
+    "output_initialization": "Xavier uniform",
+    "output_units": 1,
+    "parameter_count": 65
+  },
+  "model_configurations": {
+    "geometry_informed_logistic": {
+      "batch_size": 32,
+      "epochs": 100,
+      "l2_strength": 0.0,
+      "learning_rate": 0.1,
+      "momentum": 0.0,
+      "warm_start": false
+    },
+    "majority_dummy": {
+      "strategy": "most_frequent"
+    },
+    "polynomial_degree_2_logistic": {
+      "batch_size": 32,
+      "epochs": 100,
+      "l2_strength": 0.0,
+      "learning_rate": 0.1,
+      "momentum": 0.0,
+      "warm_start": false
+    },
+    "polynomial_degree_3_logistic": {
+      "batch_size": 32,
+      "epochs": 100,
+      "l2_strength": 0.0,
+      "learning_rate": 0.1,
+      "momentum": 0.0,
+      "warm_start": false
+    },
+    "raw_logistic": {
+      "batch_size": 32,
+      "epochs": 100,
+      "l2_strength": 0.0,
+      "learning_rate": 0.1,
+      "momentum": 0.0,
+      "warm_start": false
+    },
+    "raw_numpy_mlp": {
+      "activation": "tanh",
+      "batch_size": 32,
+      "hidden_units": 16,
+      "l2_strength": 0.0001,
+      "learning_rate": 0.05,
+      "max_epochs": 2000,
+      "shuffle": true,
+      "warm_start": false
+    }
+  },
+  "numpy_version": "2.5.1",
+  "preprocessing_contracts": {
+    "outer_test": "transform and evaluate only; never fit or select configuration",
+    "polynomial": "fit mapper on outer train, then a separate scaler per mapped space",
+    "raw": "fit one scaler on raw outer train; shared by raw logistic and raw MLP"
+  },
+  "python_version": "3.14.6",
+  "seed_count": 20,
+  "sklearn_version": "1.9.0",
+  "split": {
+    "test_fraction": 0.3,
+    "train_fraction": 0.7
+  },
+  "timestamp_utc": "2026-07-30T19:52:18.738471+00:00"
+}

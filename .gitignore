@@ -1,0 +1,15 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.idea/
+.DS_Store
+build/
+dist/
+*.egg-info/
+.coverage
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
+*.executed.ipynb

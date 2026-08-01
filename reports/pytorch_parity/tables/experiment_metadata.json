@@ -1,0 +1,141 @@
+{
+  "architecture": {
+    "activation": "tanh",
+    "hidden_layers": 1,
+    "hidden_units": 16,
+    "input_features": 2,
+    "output_units": 1,
+    "parameter_count": 65
+  },
+  "batch_order_protocol": "shared initialization; framework-local deterministic batch RNG; exact trajectories use fixed full batches",
+  "bootstrap_resamples": 10000,
+  "bootstrap_seed": 20240701,
+  "commit_hash": "f22346a599ceccfe66239402cb454e91ccb00e05",
+  "cpu": {
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "dataset_parameters": {
+    "circle": {
+      "n_samples": 500,
+      "noise": 0.0,
+      "radius": 0.5
+    },
+    "gaussian_blobs": {
+      "center_0": [
+        -2.0,
+        -2.0
+      ],
+      "center_1": [
+        2.0,
+        2.0
+      ],
+      "covariance": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "n_samples": 500,
+      "noise": 0.0
+    },
+    "moons": {
+      "noise": 0.15,
+      "number_of_samples": 500
+    },
+    "xor": {
+      "n_samples": 500,
+      "noise": 0.0
+    }
+  },
+  "default_torch_dtype": "torch.float32",
+  "device": "cpu",
+  "dtype": "float64",
+  "experiment_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "import_paths": {
+    "numpy_mlp": "src/linear_to_neural/models/mlp.py",
+    "torch_mlp": "src/linear_to_neural/torch_models/mlp.py"
+  },
+  "initialization": "shared NumPy Xavier/He state copied into PyTorch before fit",
+  "l2": "0.5*l2_strength*(sum(W1^2)+sum(W2^2)); biases excluded",
+  "model_configurations": {
+    "geometry_informed_logistic": {
+      "batch_size": 32,
+      "epochs": 100,
+      "l2_strength": 0.0,
+      "learning_rate": 0.1,
+      "momentum": 0.0,
+      "warm_start": false
+    },
+    "majority_dummy": {
+      "strategy": "most_frequent"
+    },
+    "raw_logistic": {
+      "batch_size": 32,
+      "epochs": 100,
+      "l2_strength": 0.0,
+      "learning_rate": 0.1,
+      "momentum": 0.0,
+      "warm_start": false
+    },
+    "raw_numpy_mlp": {
+      "activation": "tanh",
+      "batch_size": 32,
+      "hidden_units": 16,
+      "l2_strength": 0.0001,
+      "learning_rate": 0.05,
+      "max_epochs": 2000,
+      "shuffle": true,
+      "warm_start": false
+    },
+    "raw_torch_mlp": {
+      "activation": "tanh",
+      "batch_size": 32,
+      "hidden_units": 16,
+      "l2_strength": 0.0001,
+      "learning_rate": 0.05,
+      "max_epochs": 2000,
+      "shuffle": true,
+      "warm_start": false
+    }
+  },
+  "numpy_version": "2.5.1",
+  "objective": "mean BCE-with-logits plus explicit weights-only L2",
+  "optimizer": "SGD without momentum, dampening, weight_decay, or Nesterov",
+  "parameter_mapping": "Torch Linear weights are transposes of NumPy W1 and W2",
+  "python_executable": "python",
+  "python_version": "3.14.6",
+  "sklearn_version": "1.9.0",
+  "source_root": "src",
+  "split": {
+    "test_count": 150,
+    "train_count": 350
+  },
+  "timestamp_utc": "2026-07-31T05:47:34.264558+00:00",
+  "torch_version": "2.13.0"
+}
