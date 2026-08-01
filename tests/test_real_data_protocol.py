@@ -81,6 +81,18 @@ def test_protocol_is_reproducible_json_serializable_and_preserves_global_rng():
     second_probabilities = [row.probability_malignant for row in second.outer_predictions]
     np.testing.assert_array_equal(first_probabilities, second_probabilities)
     json.dumps(first.metadata)
+    assert first.metadata["sample_count"] == first.dataset_summary["sample_count"]
+    assert first.metadata["feature_count"] == first.dataset_summary["feature_count"]
+    assert first.metadata["class_counts"] == {
+        "benign_0": first.dataset_summary["negative_benign_count"],
+        "malignant_1": first.dataset_summary["positive_malignant_count"],
+    }
+    assert "bootstrap_seed" not in first.metadata
+    for comparison in first.paired_comparisons:
+        differences = np.asarray(comparison.paired_differences)
+        zero_count = int(np.count_nonzero(differences == 0.0))
+        assert comparison.zero_difference_count == zero_count
+        assert comparison.zero_difference_share == zero_count / len(differences)
     assert all(
         np.isfinite(value)
         for row in first.probability_metrics

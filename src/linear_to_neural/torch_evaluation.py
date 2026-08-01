@@ -115,6 +115,7 @@ PER_RUN_COLUMNS = (
 
 @dataclass(frozen=True)
 class TorchParityModelSpec:
+    """Store torch parity model spec values."""
     name: str
     framework: str
     parameters: Mapping[str, object]
@@ -122,6 +123,7 @@ class TorchParityModelSpec:
 
 @dataclass(frozen=True)
 class ExactParityRow:
+    """Store exact parity row values."""
     activation: str
     l2_strength: float
     component: str
@@ -144,6 +146,7 @@ class ExactParityRow:
 
 @dataclass(frozen=True)
 class TorchParityRun:
+    """Store torch parity run values."""
     experiment_seed: int
     dataset_name: str
     dataset_parameters: Mapping[str, object]
@@ -211,6 +214,7 @@ class TorchParityRun:
 
 @dataclass(frozen=True)
 class TorchParityBenchmarkResult:
+    """Store torch parity benchmark result values."""
     experiment_seeds: tuple[int, ...]
     runs: tuple[TorchParityRun, ...]
     summaries: tuple[AggregatedMetric, ...]
@@ -221,6 +225,7 @@ class TorchParityBenchmarkResult:
 
 
 def fixed_mlp_configuration(**overrides):
+    """Return fixed mlp configuration."""
     configuration = {
         "hidden_units": 16,
         "activation": "tanh",
@@ -236,6 +241,7 @@ def fixed_mlp_configuration(**overrides):
 
 
 def default_torch_parity_model_specs(mlp_configuration=None):
+    """Return default torch parity model specs."""
     mlp = fixed_mlp_configuration(
         **({} if mlp_configuration is None else dict(mlp_configuration))
     )
@@ -301,6 +307,7 @@ def _difference_row(activation, l2_strength, component, left, right, tolerance):
 
 
 def run_exact_parity_checks():
+    """Run exact parity checks."""
     features, targets = _fixed_batch()
     torch_features = torch.as_tensor(features, dtype=torch.float64, device="cpu")
     torch_targets = torch.as_tensor(targets, dtype=torch.float64, device="cpu")
@@ -528,6 +535,7 @@ def run_torch_parity_benchmark(
     bootstrap_resamples: int = 10_000,
     mlp_configuration: Mapping[str, object] | None = None,
 ):
+    """Run torch parity benchmark."""
     seeds = tuple(int(seed) for seed in experiment_seeds)
     if not seeds or len(seeds) != len(set(seeds)):
         raise ValueError("experiment_seeds must be non-empty and unique")
@@ -660,6 +668,7 @@ def run_torch_parity_benchmark(
 
 
 def build_torch_parity_metadata(benchmark, *, bootstrap_seed, bootstrap_resamples):
+    """Build torch parity metadata."""
     hidden_units = int(benchmark.mlp_configuration["hidden_units"])
     return {
         "commit_hash": _git_commit_hash(),
@@ -844,6 +853,7 @@ def save_torch_parity_results(
     create_plots=True,
     show=False,
 ):
+    """Save torch parity results."""
     output = Path(output_dir)
     tables = output / "tables"
     figures = output / "figures"

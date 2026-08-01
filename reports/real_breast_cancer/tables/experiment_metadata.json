@@ -1,7 +1,6 @@
 {
   "batch_order_protocol": "framework-local deterministic batch RNG",
   "bootstrap_resamples": 10000,
-  "bootstrap_seed": 20240802,
   "class_counts": {
     "benign_0": 357,
     "malignant_1": 212
@@ -98,6 +97,13 @@
     "seed": 20240801,
     "splits": 5,
     "type": "RepeatedStratifiedKFold"
+  },
+  "paired_bootstrap_seed_scheme": {
+    "derivation": "np.random.SeedSequence([root_seed, component_tag, row_index]).generate_state(1, dtype=np.uint32)[0]",
+    "probability_component_tag": 90,
+    "root_seed": 20240801,
+    "row_index": "zero-based comparison_index in paired_comparisons.csv generation order",
+    "threshold_component_tag": 91
   },
   "positive_class": "malignant",
   "probability_metrics": [

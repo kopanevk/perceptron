@@ -3,6 +3,28 @@ from numbers import Integral, Real
 import numpy as np
 
 
+def _validate_binary_targets(targets, n_samples, *, require_both=True):
+    """Return finite numeric binary labels as an independent integer array."""
+    array = np.asarray(targets)
+    if array.ndim != 1:
+        raise ValueError("targets must be a one-dimensional array")
+    if array.size == 0:
+        raise ValueError("targets must not be empty")
+    if array.size != n_samples:
+        raise ValueError("features and targets must have the same length")
+    if np.issubdtype(array.dtype, np.bool_) or not np.issubdtype(
+        array.dtype, np.number
+    ):
+        raise ValueError("targets must contain numeric labels 0 and 1")
+    if not np.all(np.isfinite(array)):
+        raise ValueError("targets must contain only finite values")
+    if not np.all(np.isin(array, [0, 1])):
+        raise ValueError("targets must contain only labels 0 and 1")
+    if require_both and np.unique(array).size != 2:
+        raise ValueError("training targets must contain both classes 0 and 1")
+    return np.array(array, dtype=int, copy=True)
+
+
 class _BaseBinaryLinearClassifier:
     """Shared training mechanics for binary linear classifiers."""
 
@@ -92,22 +114,7 @@ class _BaseBinaryLinearClassifier:
 
     @staticmethod
     def _validate_targets(targets, n_samples):
-        array = np.asarray(targets)
-        if array.ndim != 1:
-            raise ValueError("targets must be a one-dimensional array")
-        if array.size == 0:
-            raise ValueError("targets must not be empty")
-        if array.size != n_samples:
-            raise ValueError("features and targets must have the same length")
-        if not np.issubdtype(array.dtype, np.number):
-            raise ValueError("targets must contain numeric labels 0 and 1")
-        if not np.all(np.isfinite(array)):
-            raise ValueError("targets must contain only finite values")
-        if not np.all(np.isin(array, [0, 1])):
-            raise ValueError("targets must contain only labels 0 and 1")
-        if np.unique(array).size != 2:
-            raise ValueError("targets must contain both classes 0 and 1")
-        return np.array(array, dtype=int, copy=True)
+        return _validate_binary_targets(targets, n_samples)
 
     @classmethod
     def _validate_training_data(cls, features, targets):

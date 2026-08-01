@@ -1,5 +1,11 @@
 {
   "audit_stage": 9,
+  "snapshot": {
+    "automatically_tracks_head": false,
+    "date": "2026-07-31",
+    "final_commit": "c4b9b5ac2e00a5ffdb2f561aac7ab6bfb91fe43b",
+    "type": "historical_manual"
+  },
   "baseline": {
     "branch": "audit+changes",
     "commit": "60f387a12067a5724b3c30e29932950aa1ba9604",
@@ -25,7 +31,8 @@
     "substantial": 4,
     "moderate": 7,
     "notes": 3,
-    "fixed": 11,
+    "fixed": 10,
+    "partially_fixed": 1,
     "accepted": 2,
     "unresolved": 1
   },

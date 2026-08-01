@@ -4,6 +4,8 @@ from numbers import Integral, Real
 
 import numpy as np
 
+from ._base import _validate_binary_targets
+
 
 class ClassicalPerceptronFromScratch:
     """Rosenblatt's online perceptron for public labels ``{0, 1}``.
@@ -75,18 +77,7 @@ class ClassicalPerceptronFromScratch:
 
     @staticmethod
     def _validate_targets(targets, n_samples):
-        array = np.asarray(targets)
-        if array.ndim != 1:
-            raise ValueError("targets must be a one-dimensional array")
-        if array.size != n_samples:
-            raise ValueError("features and targets must have the same length")
-        if not np.issubdtype(array.dtype, np.number):
-            raise ValueError("targets must contain numeric labels")
-        if not np.all(np.isfinite(array)) or not np.all(np.isin(array, [0, 1])):
-            raise ValueError("targets must contain only labels 0 and 1")
-        if np.unique(array).size != 2:
-            raise ValueError("targets must contain both classes 0 and 1")
-        return np.array(array, dtype=int, copy=True)
+        return _validate_binary_targets(targets, n_samples)
 
     def _initialize_state(self, n_features):
         self.weights_ = np.zeros(n_features, dtype=float)
@@ -151,4 +142,3 @@ class ClassicalPerceptronFromScratch:
 
     def predict(self, features):
         return (self.decision_function(features) >= 0.0).astype(int)
-

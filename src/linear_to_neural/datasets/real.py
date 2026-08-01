@@ -9,6 +9,7 @@ from sklearn.datasets import load_breast_cancer as sklearn_load_breast_cancer
 
 @dataclass(frozen=True)
 class RealBinaryDataset:
+    """Store real binary dataset values."""
     features: np.ndarray
     targets: np.ndarray
     feature_names: tuple[str, ...]

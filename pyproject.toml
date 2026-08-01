@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,10 +8,18 @@ version = "0.1.0"
 description = "Учебный путь от линейных классификаторов к нейронной сети на NumPy"
 requires-python = ">=3.10"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    {name = "Kirill Kopanev"},
+]
 dependencies = [
     "numpy>=1.24",
     "scikit-learn>=1.3",
 ]
+
+[project.urls]
+Repository = "https://github.com/kopanevk/perceptron"
 
 [project.optional-dependencies]
 dev = [

@@ -14,6 +14,7 @@ Direction = Literal["maximize", "minimize"]
 
 @dataclass(frozen=True)
 class ModelConfiguration:
+    """Store model configuration values."""
     model_class: type = LogisticRegressionFromScratch
     learning_rate: float = 0.1
     batch_size: int = 32
@@ -26,6 +27,7 @@ class ModelConfiguration:
 
 @dataclass(frozen=True)
 class TrainTestSplit:
+    """Store train test split values."""
     train_features: np.ndarray
     test_features: np.ndarray
     train_targets: np.ndarray
@@ -36,6 +38,7 @@ class TrainTestSplit:
 
 @dataclass(frozen=True)
 class CrossValidationResult:
+    """Store cross validation result values."""
     configuration: ModelConfiguration
     fold_metrics: tuple[float, ...]
     mean_metric: float
@@ -44,6 +47,7 @@ class CrossValidationResult:
 
 @dataclass(frozen=True)
 class ModelSelectionResult:
+    """Store model selection result values."""
     best_configuration: ModelConfiguration
     best_result: CrossValidationResult
     results: tuple[CrossValidationResult, ...]
@@ -52,6 +56,7 @@ class ModelSelectionResult:
 
 @dataclass(frozen=True)
 class FittedConfiguration:
+    """Store fitted configuration values."""
     configuration: ModelConfiguration
     scaler: StandardScalerFromScratch
     model: object
@@ -59,6 +64,7 @@ class FittedConfiguration:
 
 @dataclass(frozen=True)
 class EvaluationProtocolResult:
+    """Store evaluation protocol result values."""
     selection: ModelSelectionResult
     fitted_configuration: FittedConfiguration
     train_metric: float
@@ -131,6 +137,7 @@ def stratified_train_test_split(
 
 
 def stratified_k_fold(targets, n_splits=5, random_state=42):
+    """Create stratified k fold."""
     target_array = np.asarray(targets)
     if target_array.ndim != 1 or target_array.size == 0:
         raise ValueError("targets must be a non-empty one-dimensional array")
@@ -187,6 +194,7 @@ def cross_validate_configuration(
     random_state=42,
     metric: Metric = accuracy_score,
 ):
+    """Cross-validate validate configuration."""
     feature_array, target_array = _validate_dataset(features, targets)
     fold_indices = stratified_k_fold(
         target_array, n_splits=folds, random_state=random_state
@@ -230,6 +238,7 @@ def select_best_configuration(
     metric: Metric = accuracy_score,
     direction: Direction = "maximize",
 ):
+    """Select best configuration."""
     configurations = tuple(configurations)
     if not configurations:
         raise ValueError("configurations must not be empty")
@@ -269,6 +278,7 @@ def select_best_configuration(
 
 
 def fit_final_configuration(features, targets, configuration, random_state=42):
+    """Fit final configuration."""
     feature_array, target_array = _validate_dataset(features, targets)
     scaler = StandardScalerFromScratch()
     scaled_features = scaler.fit_transform(feature_array)
@@ -286,6 +296,7 @@ def evaluate_fitted_configuration(
     targets,
     metric: Metric = accuracy_score,
 ):
+    """Evaluate fitted configuration."""
     feature_array, target_array = _validate_dataset(features, targets)
     scaled_features = fitted_configuration.scaler.transform(feature_array)
     predictions = fitted_configuration.model.predict(scaled_features)
@@ -300,6 +311,7 @@ def run_evaluation_protocol(
     metric: Metric = accuracy_score,
     direction: Direction = "maximize",
 ):
+    """Run evaluation protocol."""
     selection = select_best_configuration(
         split.train_features,
         split.train_targets,

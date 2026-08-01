@@ -202,7 +202,6 @@ def test_invalid_hyperparameters(kwargs, error):
         (np.array([[0.0, np.nan], [1.0, 2.0]]), np.array([0, 1])),
         (np.ones((2, 2)), np.array([-1, 1])),
         (np.ones((2, 2)), np.array([False, True])),
-        (np.ones((2, 2)), np.array([0.0, 1.0])),
         (np.ones((2, 2)), np.array([[1, 0], [0, 1]])),
         (np.ones((2, 2)), np.array([1, 1])),
     ],

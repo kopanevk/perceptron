@@ -99,6 +99,7 @@ DEFAULT_BOOTSTRAP_SEED = 20_240_601
 
 @dataclass(frozen=True)
 class RepresentationRun:
+    """Store representation run values."""
     experiment_seed: int
     dataset_name: str
     dataset_parameters: Mapping[str, object]
@@ -164,6 +165,7 @@ class RepresentationRun:
 
 @dataclass(frozen=True)
 class RepresentationBenchmarkResult:
+    """Store representation benchmark result values."""
     experiment_seeds: tuple[int, ...]
     runs: tuple[RepresentationRun, ...]
     summaries: tuple[AggregatedMetric, ...]
@@ -174,6 +176,7 @@ class RepresentationBenchmarkResult:
 
 
 def fixed_mlp_configuration(**overrides):
+    """Return fixed mlp configuration."""
     configuration = {
         "hidden_units": 16,
         "activation": "tanh",
@@ -189,6 +192,7 @@ def fixed_mlp_configuration(**overrides):
 
 
 def default_representation_model_specs(mlp_configuration=None):
+    """Return default representation model specs."""
     logistic_parameters = {
         "learning_rate": 0.1,
         "epochs": 100,
@@ -308,6 +312,7 @@ def evaluate_representations_on_split(
     mapper_factory: Callable[..., object] = PolynomialFeatures2DFromScratch,
     scaler_factory: Callable[[], object] = StandardScalerFromScratch,
 ):
+    """Evaluate representations on split."""
     specs = tuple(model_specs)
     expected_names = {
         "majority_dummy",
@@ -391,6 +396,7 @@ def run_representation_benchmark(
     dataset_specs: Sequence[DatasetSpec] | None = None,
     test_size: float = 0.3,
 ):
+    """Run representation benchmark."""
     seeds = tuple(int(seed) for seed in experiment_seeds)
     if not seeds or len(seeds) != len(set(seeds)):
         raise ValueError("experiment_seeds must be non-empty and unique")
@@ -456,6 +462,7 @@ def build_representation_metadata(
     bootstrap_seed,
     bootstrap_resamples,
 ):
+    """Build representation metadata."""
     hidden_units = int(benchmark.mlp_configuration["hidden_units"])
     parameter_count = 2 * hidden_units + hidden_units + hidden_units + 1
     return {
@@ -736,6 +743,7 @@ def save_representation_results(
     create_plots=True,
     show=False,
 ):
+    """Save representation results."""
     output_path = Path(output_directory)
     tables = output_path / "tables"
     figures = output_path / "figures"

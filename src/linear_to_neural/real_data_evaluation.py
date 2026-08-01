@@ -73,7 +73,6 @@ THRESHOLD_METRICS = (
     "predicted_positive_share",
 )
 DEFAULT_OUTER_SEED = 20_240_801
-DEFAULT_BOOTSTRAP_SEED = 20_240_802
 
 REQUIRED_TABLE_FILENAMES = (
     "dataset_summary.csv",
@@ -116,7 +115,8 @@ SELECTED_THRESHOLD_COLUMNS = (
 )
 PAIRED_COLUMNS = (
     "scope", "policy", "reference_model", "candidate_model", "metric", "count",
-    "paired_differences", "mean_difference", "std_difference", "ci_lower", "ci_upper",
+    "paired_differences", "zero_difference_count", "zero_difference_share",
+    "mean_difference", "std_difference", "ci_lower", "ci_upper",
 )
 COEFFICIENT_COLUMNS = (
     "model", "outer_repeat", "outer_fold", "feature_name", "coefficient",
@@ -130,6 +130,7 @@ COEFFICIENT_STABILITY_COLUMNS = (
 
 @dataclass(frozen=True)
 class OuterPrediction:
+    """Store outer prediction values."""
     outer_repeat: int
     outer_fold: int
     original_sample_index: int
@@ -153,6 +154,7 @@ class OuterPrediction:
 
 @dataclass(frozen=True)
 class ProbabilityFoldMetric:
+    """Store probability fold metric values."""
     outer_repeat: int
     outer_fold: int
     model_name: str
@@ -174,6 +176,7 @@ class ProbabilityFoldMetric:
 
 @dataclass(frozen=True)
 class ThresholdFoldMetric:
+    """Store threshold fold metric values."""
     outer_repeat: int
     outer_fold: int
     model_name: str
@@ -200,6 +203,7 @@ class ThresholdFoldMetric:
 
 @dataclass(frozen=True)
 class MetricSummary:
+    """Store metric summary values."""
     model_name: str
     policy: str
     metric: str
@@ -218,6 +222,7 @@ class MetricSummary:
 
 @dataclass(frozen=True)
 class SelectedThreshold:
+    """Store selected threshold values."""
     outer_repeat: int
     outer_fold: int
     model_name: str
@@ -239,6 +244,7 @@ class SelectedThreshold:
 
 @dataclass(frozen=True)
 class PairedComparison:
+    """Store paired comparison values."""
     scope: str
     policy: str
     reference_model: str
@@ -246,6 +252,8 @@ class PairedComparison:
     metric: str
     count: int
     paired_differences: tuple[float, ...]
+    zero_difference_count: int
+    zero_difference_share: float
     mean_difference: float
     std_difference: float
     ci_lower: float
@@ -261,6 +269,7 @@ class PairedComparison:
 
 @dataclass(frozen=True)
 class LogisticCoefficient:
+    """Store logistic coefficient values."""
     model_name: str
     outer_repeat: int
     outer_fold: int
@@ -275,6 +284,7 @@ class LogisticCoefficient:
 
 @dataclass(frozen=True)
 class CoefficientStability:
+    """Store coefficient stability values."""
     model_name: str
     feature_name: str
     count: int
@@ -293,6 +303,7 @@ class CoefficientStability:
 
 @dataclass(frozen=True)
 class ProtocolAuditRecord:
+    """Store protocol audit record values."""
     stage: str
     outer_repeat: int
     outer_fold: int
@@ -306,6 +317,7 @@ class ProtocolAuditRecord:
 
 @dataclass(frozen=True)
 class RealDataEvaluationResult:
+    """Store real data evaluation result values."""
     dataset: RealBinaryDataset
     dataset_summary: Mapping[str, object]
     feature_summary: tuple[Mapping[str, object], ...]
@@ -325,6 +337,7 @@ class RealDataEvaluationResult:
 def fixed_real_model_configurations(
     *, mlp_configuration=None, logistic_configuration=None
 ):
+    """Return fixed real model configurations."""
     logistic = {
         "learning_rate": 0.05,
         "epochs": 2000,
@@ -524,7 +537,9 @@ def _paired_comparisons(probability_rows, threshold_rows, resamples):
             )
             comparisons.append(PairedComparison(
                 "probability", "", reference, candidate, metric, len(keys),
-                tuple(float(value) for value in differences), float(np.mean(differences)),
+                tuple(float(value) for value in differences),
+                int(np.count_nonzero(differences == 0.0)),
+                float(np.mean(differences == 0.0)), float(np.mean(differences)),
                 float(np.std(differences)), ci[0], ci[1]
             ))
             comparison_index += 1
@@ -551,7 +566,9 @@ def _paired_comparisons(probability_rows, threshold_rows, resamples):
                 )
                 comparisons.append(PairedComparison(
                     "threshold", policy, reference, candidate, metric, len(keys),
-                    tuple(float(value) for value in differences), float(np.mean(differences)),
+                    tuple(float(value) for value in differences),
+                    int(np.count_nonzero(differences == 0.0)),
+                    float(np.mean(differences == 0.0)), float(np.mean(differences)),
                     float(np.std(differences)), ci[0], ci[1]
                 ))
                 comparison_index += 1
@@ -618,6 +635,7 @@ def run_real_data_evaluation(
     mlp_configuration: Mapping[str, object] | None = None,
     logistic_configuration: Mapping[str, object] | None = None,
 ):
+    """Run real data evaluation."""
     for name, value in (
         ("outer_splits", outer_splits), ("outer_repeats", outer_repeats),
         ("inner_splits", inner_splits), ("bootstrap_resamples", bootstrap_resamples),
@@ -787,6 +805,12 @@ def run_real_data_evaluation(
         key=lambda row: (row.model_name, row.outer_repeat, row.outer_fold, row.feature_name),
     ))
     dataset_summary, feature_summary = _dataset_audit(dataset)
+    sample_count = int(dataset_summary["sample_count"])
+    feature_count = int(dataset_summary["feature_count"])
+    class_counts = {
+        "benign_0": int(dataset_summary["negative_benign_count"]),
+        "malignant_1": int(dataset_summary["positive_malignant_count"]),
+    }
     metadata = {
         "commit_hash": _git_commit_hash(),
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -796,9 +820,10 @@ def run_real_data_evaluation(
         "source_loader": dataset.source_name,
         "original_target_mapping": {"0": "malignant", "1": "benign"},
         "project_target_mapping": {"0": "benign", "1": "malignant"},
-        "positive_class": "malignant", "sample_count": 569, "feature_count": 30,
+        "positive_class": "malignant", "sample_count": sample_count,
+        "feature_count": feature_count,
         "feature_names": list(dataset.feature_names),
-        "class_counts": {"benign_0": 357, "malignant_1": 212},
+        "class_counts": class_counts,
         "outer_cv": {"type": "RepeatedStratifiedKFold", "splits": outer_splits, "repeats": outer_repeats, "seed": DEFAULT_OUTER_SEED},
         "inner_cv": {"type": "StratifiedKFold", "splits": inner_splits, "shuffle": True},
         "seed_derivation": "np.random.SeedSequence([20240801, component identifiers])",
@@ -809,8 +834,14 @@ def run_real_data_evaluation(
         "probability_metrics": list(PROBABILITY_METRICS),
         "initialization_sharing": "NumPy MLP state copied to Torch for every inner and outer fit",
         "batch_order_protocol": "framework-local deterministic batch RNG",
-        "bootstrap_seed": DEFAULT_BOOTSTRAP_SEED,
         "bootstrap_resamples": bootstrap_resamples,
+        "paired_bootstrap_seed_scheme": {
+            "root_seed": DEFAULT_OUTER_SEED,
+            "probability_component_tag": 90,
+            "threshold_component_tag": 91,
+            "row_index": "zero-based comparison_index in paired_comparisons.csv generation order",
+            "derivation": "np.random.SeedSequence([root_seed, component_tag, row_index]).generate_state(1, dtype=np.uint32)[0]",
+        },
         "source_paths": {"loader": "src/linear_to_neural/datasets/real.py", "evaluation": "src/linear_to_neural/real_data_evaluation.py"},
         "limitations": "educational public benchmark; not clinical diagnosis or deployment",
     }
@@ -841,7 +872,13 @@ def _save_figures(result, figures, show):
 
     figures.mkdir(parents=True, exist_ok=True)
     figure, axis = plt.subplots(figsize=(7, 5))
-    axis.bar(["benign (0)", "malignant (1)"], [357, 212])
+    axis.bar(
+        ["benign (0)", "malignant (1)"],
+        [
+            int(result.dataset_summary["negative_benign_count"]),
+            int(result.dataset_summary["positive_malignant_count"]),
+        ],
+    )
     axis.set_title("Breast Cancer Wisconsin class distribution"); axis.set_ylabel("Samples")
     figure.tight_layout(); figure.savefig(figures / "class_distribution.png", dpi=150)
     if show: plt.show()
@@ -967,6 +1004,7 @@ def _save_figures(result, figures, show):
 
 
 def save_real_data_results(result, output_dir, *, create_plots=True, show=False):
+    """Save real data results."""
     output = Path(output_dir); tables = output / "tables"; tables.mkdir(parents=True, exist_ok=True)
     dataset_columns = tuple(result.dataset_summary.keys())
     _write_csv(tables / "dataset_summary.csv", dataset_columns, [result.dataset_summary])

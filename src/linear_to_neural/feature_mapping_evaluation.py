@@ -120,6 +120,7 @@ FEATURE_MAPPING_COMPARISON_COLUMNS = (
 
 @dataclass(frozen=True)
 class FeatureMappingRun:
+    """Store feature mapping run values."""
     experiment_seed: int
     dataset_name: str
     dataset_parameters: Mapping[str, object]
@@ -188,6 +189,7 @@ class FeatureMappingRun:
 
 @dataclass(frozen=True)
 class FeatureMappingMetricSummary:
+    """Store feature mapping metric summary values."""
     dataset_name: str
     degree: int
     mapping_name: str
@@ -208,6 +210,7 @@ class FeatureMappingMetricSummary:
 
 @dataclass(frozen=True)
 class FeatureMappingPairedComparison:
+    """Store feature mapping paired comparison values."""
     comparison_type: str
     dataset_name: str
     model_name: str | None
@@ -230,6 +233,7 @@ class FeatureMappingPairedComparison:
 
 @dataclass(frozen=True)
 class FeatureMappingBenchmarkResult:
+    """Store feature mapping benchmark result values."""
     experiment_seeds: tuple[int, ...]
     degrees: tuple[int, ...]
     runs: tuple[FeatureMappingRun, ...]
@@ -241,6 +245,7 @@ class FeatureMappingBenchmarkResult:
 
 
 def default_feature_mapping_dataset_specs() -> tuple[DatasetSpec, ...]:
+    """Return default feature mapping dataset specs."""
     return default_dataset_specs() + (
         DatasetSpec(
             name="moons",
@@ -251,6 +256,7 @@ def default_feature_mapping_dataset_specs() -> tuple[DatasetSpec, ...]:
 
 
 def default_feature_mapping_model_specs() -> tuple[BenchmarkModelSpec, ...]:
+    """Return default feature mapping model specs."""
     custom_gradient_parameters = {
         "learning_rate": 0.1,
         "epochs": 100,
@@ -362,6 +368,7 @@ def evaluate_feature_mapping_combinations(
     mapper_factory: Callable[..., object] = PolynomialFeatures2DFromScratch,
     scaler_factory: Callable[[], object] = StandardScalerFromScratch,
 ) -> tuple[FeatureMappingRun, ...]:
+    """Evaluate feature mapping combinations."""
     degrees = tuple(int(degree) for degree in degrees)
     specs = tuple(model_specs)
     if not degrees or len(set(degrees)) != len(degrees):
@@ -438,6 +445,7 @@ def evaluate_feature_mapping_combinations(
 def aggregate_feature_mapping_metrics(
     runs: Iterable[FeatureMappingRun],
 ) -> tuple[FeatureMappingMetricSummary, ...]:
+    """Aggregate feature mapping metrics."""
     groups: dict[tuple[str, int, str, str], list[float]] = {}
     for run in runs:
         for metric in METRIC_NAMES:
@@ -517,6 +525,7 @@ def build_feature_mapping_paired_comparisons(
     bootstrap_seed: int = 20_240_501,
     bootstrap_resamples: int = 10_000,
 ) -> tuple[FeatureMappingPairedComparison, ...]:
+    """Build feature mapping paired comparisons."""
     indexed = {
         (run.dataset_name, run.experiment_seed, run.degree, run.model_name): run
         for run in runs
@@ -613,6 +622,7 @@ def run_feature_mapping_benchmark(
     dataset_specs: Sequence[DatasetSpec] | None = None,
     test_size: float = 0.3,
 ) -> FeatureMappingBenchmarkResult:
+    """Run feature mapping benchmark."""
     seeds = tuple(int(seed) for seed in experiment_seeds)
     degrees = tuple(int(degree) for degree in degrees)
     if not seeds or len(set(seeds)) != len(seeds):
@@ -706,6 +716,7 @@ def build_feature_mapping_metadata(
     bootstrap_seed: int,
     bootstrap_resamples: int,
 ) -> dict[str, object]:
+    """Build feature mapping metadata."""
     return {
         "commit_hash": _git_commit_hash(),
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -878,6 +889,7 @@ def save_feature_mapping_results(
     create_plots: bool = True,
     show: bool = False,
 ) -> None:
+    """Save feature mapping results."""
     output_path = Path(output_directory)
     tables_directory = output_path / "tables"
     figures_directory = output_path / "figures"

@@ -15,6 +15,7 @@ from .metrics import (
 
 @dataclass(frozen=True)
 class ThresholdSelectionResult:
+    """Store threshold selection result values."""
     threshold: float
     metric_name: str
     metric_value: float
@@ -71,6 +72,7 @@ def _threshold_tie_break_key(metric_value, recall, threshold):
 
 
 def select_probability_threshold(targets, probabilities, *, objective):
+    """Select probability threshold."""
     target_array, probability_array = _validate_inputs(
         targets, probabilities, objective
     )

@@ -85,6 +85,7 @@ def copy_numpy_state_to_torch(state, torch_network):
 
 
 def copy_numpy_parameters_to_torch(numpy_model, torch_network):
+    """Copy numpy parameters to torch."""
     copy_numpy_state_to_torch(numpy_parameter_state(numpy_model), torch_network)
 
 
@@ -105,6 +106,7 @@ def torch_parameter_state(torch_network):
 
 
 def copy_torch_parameters_to_numpy(torch_network, numpy_model):
+    """Copy torch parameters to numpy."""
     if not getattr(numpy_model, "is_fitted_", False):
         raise RuntimeError("NumPy model must be initialized before parameter transfer")
     state = torch_parameter_state(torch_network)

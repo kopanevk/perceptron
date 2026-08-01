@@ -5,6 +5,7 @@ import numpy as np
 
 @dataclass(frozen=True)
 class BinaryClassificationMetrics:
+    """Store binary classification metrics values."""
     accuracy: float
     balanced_accuracy: float
     precision: float
@@ -72,6 +73,7 @@ def confusion_matrix(y_true, y_pred):
 
 
 def confusion_matrix_values(y_true, y_pred):
+    """Compute matrix values."""
     matrix = confusion_matrix(y_true, y_pred)
     true_negatives, false_positives = matrix[0]
     false_negatives, true_positives = matrix[1]
@@ -79,6 +81,7 @@ def confusion_matrix_values(y_true, y_pred):
 
 
 def accuracy_score(y_true, y_pred):
+    """Compute score."""
     true_array, prediction_array = _validate_label_pair(y_true, y_pred)
     return float(np.mean(true_array == prediction_array))
 
@@ -96,18 +99,21 @@ def balanced_accuracy_score(y_true, y_pred):
 
 
 def precision_score(y_true, y_pred):
+    """Compute score."""
     true_positives, _, false_positives, _ = confusion_matrix_values(y_true, y_pred)
     denominator = true_positives + false_positives
     return 0.0 if denominator == 0 else float(true_positives / denominator)
 
 
 def recall_score(y_true, y_pred):
+    """Compute score."""
     true_positives, _, _, false_negatives = confusion_matrix_values(y_true, y_pred)
     denominator = true_positives + false_negatives
     return 0.0 if denominator == 0 else float(true_positives / denominator)
 
 
 def f1_score(y_true, y_pred):
+    """Compute score."""
     precision = precision_score(y_true, y_pred)
     recall = recall_score(y_true, y_pred)
     denominator = precision + recall
@@ -115,6 +121,7 @@ def f1_score(y_true, y_pred):
 
 
 def fbeta_score_from_scratch(y_true, y_pred, *, beta):
+    """Compute score from scratch."""
     if isinstance(beta, (bool, np.bool_)) or not isinstance(
         beta, (int, float, np.integer, np.floating)
     ):
@@ -131,12 +138,14 @@ def fbeta_score_from_scratch(y_true, y_pred, *, beta):
 
 
 def specificity_score(y_true, y_pred):
+    """Compute score."""
     _, true_negatives, false_positives, _ = confusion_matrix_values(y_true, y_pred)
     denominator = true_negatives + false_positives
     return 0.0 if denominator == 0 else float(true_negatives / denominator)
 
 
 def compute_roc_curve(y_true, y_scores):
+    """Compute roc curve."""
     true_array, score_array = _validate_scores(y_true, y_scores, "y_scores")
     thresholds = np.sort(np.unique(score_array))[::-1]
     thresholds = np.concatenate(([np.inf], thresholds, [-np.inf]))
@@ -202,6 +211,7 @@ def average_precision_score_from_scratch(y_true, y_scores):
 
 
 def binary_log_loss(y_true, probability_class_1):
+    """Compute log loss."""
     true_array, probabilities = _validate_scores(
         y_true, probability_class_1, "probability_class_1"
     )
@@ -218,6 +228,7 @@ def binary_log_loss(y_true, probability_class_1):
 
 
 def brier_score(y_true, probability_class_1):
+    """Compute brier score."""
     true_array = _validate_binary_labels(y_true, "y_true")
     probabilities = _validate_one_dimensional_numeric(
         probability_class_1, "probability_class_1"
@@ -236,6 +247,7 @@ def evaluate_binary_classification(
     scores=None,
     probabilities=None,
 ):
+    """Evaluate binary classification."""
     true_array, prediction_array = _validate_label_pair(y_true, y_pred)
     matrix = confusion_matrix(true_array, prediction_array)
     ranking_scores = scores if scores is not None else probabilities

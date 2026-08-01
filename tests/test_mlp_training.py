@@ -133,7 +133,6 @@ def test_last_partial_minibatch_uses_every_observation_once():
     ("features", "targets"),
     [
         (np.ones((3, 2)), np.array([0, 1, 2])),
-        (np.ones((3, 2)), np.array([0.0, 1.0, 0.0])),
         (np.ones((3, 2)), np.array([True, False, True])),
         (np.ones((3, 2)), np.array([[0], [1], [0]])),
         (np.array([[1.0, np.nan], [0, 1], [1, 0]]), np.array([0, 1, 0])),
@@ -186,4 +185,3 @@ def test_deterministic_raw_xor_scientific_smoke_exceeds_chance():
     ).fit(scaler.transform(split.train_features), split.train_targets)
     predictions = model.predict(scaler.transform(split.test_features))
     assert balanced_accuracy_score(split.test_targets, predictions) > 0.8
-

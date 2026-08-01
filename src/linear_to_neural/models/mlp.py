@@ -4,6 +4,8 @@ from numbers import Integral, Real
 
 import numpy as np
 
+from ._base import _validate_binary_targets
+
 
 class MLPBinaryClassifierFromScratch:
     """Binary MLP trained by manually implemented mini-batch backpropagation."""
@@ -89,20 +91,9 @@ class MLPBinaryClassifierFromScratch:
 
     @staticmethod
     def _validate_targets(targets, n_samples, *, require_both):
-        array = np.asarray(targets)
-        if array.ndim != 1:
-            raise ValueError("targets must be a one-dimensional array")
-        if array.size != n_samples or array.size == 0:
-            raise ValueError("features and targets must have the same non-zero length")
-        if np.issubdtype(array.dtype, np.bool_) or not np.issubdtype(
-            array.dtype, np.integer
-        ):
-            raise ValueError("targets must contain integer labels 0 and 1")
-        if not np.all(np.isin(array, [0, 1])):
-            raise ValueError("targets must contain only labels 0 and 1")
-        if require_both and np.unique(array).size != 2:
-            raise ValueError("training targets must contain both classes 0 and 1")
-        return np.array(array, dtype=np.float64, copy=True)
+        return _validate_binary_targets(
+            targets, n_samples, require_both=require_both
+        )
 
     @classmethod
     def _validate_training_data(cls, features, targets, *, require_both=True):
@@ -199,14 +190,17 @@ class MLPBinaryClassifierFromScratch:
             "probabilities": probabilities,
         }
 
-    def _objective(self, features, targets):
-        logits, _ = self._forward_with_cache(features)
+    def _objective_from_logits(self, targets, logits):
         data_loss = self._binary_cross_entropy_from_logits(targets, logits)
         penalty = 0.5 * self.l2_strength * (
             np.sum(self.weights_input_hidden_**2)
             + np.sum(self.weights_hidden_output_**2)
         )
         return float(data_loss + penalty)
+
+    def _objective(self, features, targets):
+        logits, _ = self._forward_with_cache(features)
+        return self._objective_from_logits(targets, logits)
 
     def _loss_and_gradients(self, features, targets):
         logits, cache = self._forward_with_cache(features)
@@ -247,7 +241,7 @@ class MLPBinaryClassifierFromScratch:
             raise RuntimeError("invalid hidden-output gradient shape")
         if gradients["bias_output"].shape != self.bias_output_.shape:
             raise RuntimeError("invalid output-bias gradient shape")
-        return self._objective(features, targets), gradients
+        return self._objective_from_logits(targets, logits), gradients
 
     def _apply_gradients(self, gradients):
         self.weights_input_hidden_ -= (
@@ -331,4 +325,3 @@ class MLPBinaryClassifierFromScratch:
 
     def predict(self, features):
         return (self.decision_function(features) >= 0.0).astype(int)
-

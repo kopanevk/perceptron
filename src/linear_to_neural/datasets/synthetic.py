@@ -16,6 +16,7 @@ def _apply_label_noise(targets, noise, rng):
 
 
 def add_label_noise(targets, noise=0.0, random_state=42):
+    """Flip each binary label independently with the requested probability."""
     noise = _validate_noise(noise)
     rng = np.random.default_rng(random_state)
     return _apply_label_noise(targets, noise, rng)
@@ -29,6 +30,7 @@ def generate_gaussian_data(
     noise=0.0,
     random_state=42,
 ):
+    """Generate two Gaussian classes with optional independent label noise."""
     noise = _validate_noise(noise)
     rng = np.random.default_rng(random_state)
     if covariance is None:
@@ -44,6 +46,7 @@ def generate_gaussian_data(
 
 
 def generate_xor_data(n_samples=500, noise=0.0, random_state=42):
+    """Generate a two-dimensional XOR dataset with optional label noise."""
     noise = _validate_noise(noise)
     rng = np.random.default_rng(random_state)
     features = rng.uniform(-1.0, 1.0, size=(n_samples, 2))
@@ -57,6 +60,7 @@ def generate_circle_data(
     noise=0.0,
     random_state=42,
 ):
+    """Generate a radial binary dataset with optional independent label noise."""
     noise = _validate_noise(noise)
     rng = np.random.default_rng(random_state)
     features = rng.uniform(-1.0, 1.0, size=(n_samples, 2))

@@ -113,6 +113,7 @@ PAIRED_COMPARISON_COLUMNS = (
 
 @dataclass(frozen=True)
 class ComponentSeeds:
+    """Store component seeds values."""
     dataset: int
     split: int
     model: int
@@ -120,6 +121,7 @@ class ComponentSeeds:
 
 @dataclass(frozen=True)
 class BenchmarkModelSpec:
+    """Store benchmark model spec values."""
     name: str
     factory: Callable[[int], object]
     parameters: Mapping[str, object]
@@ -129,6 +131,7 @@ class BenchmarkModelSpec:
 
 @dataclass(frozen=True)
 class DatasetSpec:
+    """Store dataset spec values."""
     name: str
     generator: Callable[..., tuple[np.ndarray, np.ndarray]]
     parameters: Mapping[str, object]
@@ -136,6 +139,7 @@ class DatasetSpec:
 
 @dataclass(frozen=True)
 class EvaluationRun:
+    """Store evaluation run values."""
     experiment_seed: int
     dataset_name: str
     dataset_parameters: Mapping[str, object]
@@ -191,6 +195,7 @@ class EvaluationRun:
 
 @dataclass(frozen=True)
 class MetricSummary:
+    """Store metric summary values."""
     count: int
     mean: float
     std: float
@@ -201,6 +206,7 @@ class MetricSummary:
 
 @dataclass(frozen=True)
 class AggregatedMetric:
+    """Store aggregated metric values."""
     dataset_name: str
     model_name: str
     metric: str
@@ -217,6 +223,7 @@ class AggregatedMetric:
 
 @dataclass(frozen=True)
 class PairedComparison:
+    """Store paired comparison values."""
     dataset_name: str
     reference_model: str
     candidate_model: str
@@ -236,6 +243,7 @@ class PairedComparison:
 
 @dataclass(frozen=True)
 class RepeatedEvaluationResult:
+    """Store repeated evaluation result values."""
     experiment_seeds: tuple[int, ...]
     runs: tuple[EvaluationRun, ...]
     summaries: tuple[AggregatedMetric, ...]
@@ -286,6 +294,7 @@ def derive_component_seeds(experiment_seed: int, dataset_index: int) -> Componen
 
 
 def default_dataset_specs() -> tuple[DatasetSpec, ...]:
+    """Return default dataset specs."""
     return (
         DatasetSpec(
             name="gaussian_blobs",
@@ -312,6 +321,7 @@ def default_dataset_specs() -> tuple[DatasetSpec, ...]:
 
 
 def default_model_specs() -> tuple[BenchmarkModelSpec, ...]:
+    """Return default model specs."""
     custom_parameters = {
         "learning_rate": 0.1,
         "epochs": 100,
@@ -478,6 +488,7 @@ def evaluate_models_on_split(
 def aggregate_metric_summaries(
     runs: Iterable[EvaluationRun],
 ) -> tuple[AggregatedMetric, ...]:
+    """Aggregate metric summaries."""
     groups: dict[tuple[str, str, str], list[float]] = {}
     for run in runs:
         for metric in METRIC_NAMES:
@@ -515,6 +526,7 @@ def bootstrap_confidence_interval(
     resamples: int = 10_000,
     confidence_level: float = 0.95,
 ) -> tuple[float, float]:
+    """Compute confidence interval."""
     differences = np.asarray(paired_differences, dtype=float)
     if differences.ndim != 1 or differences.size == 0:
         raise ValueError("paired_differences must be a non-empty one-dimensional array")
@@ -554,6 +566,7 @@ def build_paired_comparisons(
     bootstrap_seed: int = 20_240_401,
     bootstrap_resamples: int = 10_000,
 ) -> tuple[PairedComparison, ...]:
+    """Build paired comparisons."""
     indexed = {
         (run.dataset_name, run.experiment_seed, run.model_name): run
         for run in runs
@@ -621,6 +634,7 @@ def run_repeated_benchmark(
     dataset_specs: Sequence[DatasetSpec] | None = None,
     test_size: float = 0.3,
 ) -> RepeatedEvaluationResult:
+    """Run repeated benchmark."""
     seeds = tuple(int(seed) for seed in experiment_seeds)
     if not seeds:
         raise ValueError("experiment_seeds must not be empty")
@@ -702,6 +716,7 @@ def build_benchmark_metadata(
     bootstrap_seed: int,
     bootstrap_resamples: int,
 ) -> dict[str, object]:
+    """Build benchmark metadata."""
     return {
         "commit_hash": _git_commit_hash(),
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -790,6 +805,7 @@ def save_benchmark_results(
     create_plots: bool = True,
     show: bool = False,
 ) -> None:
+    """Save benchmark results."""
     output_path = Path(output_directory)
     tables_directory = output_path / "tables"
     figures_directory = output_path / "figures"

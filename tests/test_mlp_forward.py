@@ -99,6 +99,27 @@ def test_l2_loss_penalizes_weights_but_not_biases():
     assert shifted_loss - data_loss == pytest.approx(expected_penalty)
 
 
+def test_loss_and_gradients_reuse_single_forward_pass(monkeypatch):
+    features = np.array([[0.2, -0.4], [1.0, 0.5]])
+    targets = np.array([0, 1])
+    model = _configured_model(l2_strength=0.3)
+    logits, _ = model._forward_with_cache(features)
+    expected_loss = model._objective_from_logits(targets, logits)
+    original_forward = model._forward_with_cache
+    call_count = 0
+
+    def counted_forward(values):
+        nonlocal call_count
+        call_count += 1
+        return original_forward(values)
+
+    monkeypatch.setattr(model, "_forward_with_cache", counted_forward)
+    actual_loss, _ = model._loss_and_gradients(features, targets)
+
+    assert call_count == 1
+    assert actual_loss == expected_loss
+
+
 def test_forward_does_not_modify_inputs():
     features = np.array([[1.0, 2.0], [-1.0, 0.5]])
     original = features.copy()
@@ -127,4 +148,3 @@ def test_invalid_hyperparameters_are_rejected(name, value, error):
     kwargs = {name: value}
     with pytest.raises(error):
         MLPBinaryClassifierFromScratch(**kwargs)
-
